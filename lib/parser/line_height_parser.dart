@@ -1,20 +1,26 @@
+import 'font_size_parser.dart';
+
 /// constant common line-height multiplier
 const normalLineHeightMultiplier = 1.2;
 final RegExp _cssVariables =
     RegExp(r'var\(\s*--([a-zA-Z0-9_-]+)\s*\)|^var\(.+');
 
-/// Parses a CSS `line-height` value to a pixel value based on the specified [fontSize] and optional [rootFontSize].
+// `em` and `rem` are left out, they do not have a size in pixels of their own
+final RegExp _absoluteSize = RegExp(r'^[\d.]+(px|pt|pc|cm|mm|in)$');
+
+/// Parses a CSS `line-height` value to a multiplier of the font size.
 ///
-/// Supports unitless values, percentages, pixels (`px`), ems (`em`), rems (`rem`), and the keyword `normal`.
-/// Adjusts the parsed value to fit within the supported range of line heights: 1.0, 1.15, 1.5, and 2.0.
+/// Supports unitless values, percentages, ems (`em`), rems (`rem`), absolute units such as pixels (`px`)
+/// or points (`pt`), and the keyword `normal`.
+/// Adjusts the parsed value to one of the supported line heights: 1.0, 1.15, 1.5, and 2.0.
 ///
 /// Parameters:
 /// - [lineHeight]: The CSS `line-height` value to parse.
-/// - [fontSize]: The font size to use for unit conversions. Defaults to 16.
-/// - [rootFontSize]: The root font size, used for `rem` conversions. Defaults to [fontSize].
+/// - [fontSize]: The font size in pixels, used to convert absolute units and `rem`. Defaults to 16.
+/// - [rootFontSize]: The root font size in pixels, used for `rem` conversions. Defaults to 16.
 ///
 /// Returns:
-/// The parsed `line-height` value as a double in pixels.
+/// The parsed `line-height` value as a multiplier of the font size.
 ///
 /// Examples:
 /// ```dart
@@ -26,48 +32,39 @@ final RegExp _cssVariables =
 /// print(parseLineHeight('2.2'));   // 2.0
 ///
 /// // Example with different units
-/// print(parseLineHeight('120%'));  // 19.2 (16 * 1.2)
-/// print(parseLineHeight('1.5em')); // 24.0 (16 * 1.5)
-/// print(parseLineHeight('1.2rem')); // 19.2 (16 * 1.2)
+/// print(parseLineHeight('120%'));   // 1.15
+/// print(parseLineHeight('1.5em'));  // 1.5
+/// print(parseLineHeight('1.2rem')); // 1.15 (16 * 1.2 / 16)
+/// print(parseLineHeight('24px'));   // 1.5 (24 / 16)
 /// ```
 double parseLineHeight(
   String lineHeight, {
   double fontSize = 16,
   double rootFontSize = 16,
 }) {
-  // Convert line-height values
-  double parsedValue;
-  if (lineHeight.endsWith('px')) {
-    parsedValue = double.parse(lineHeight.replaceAll('px', ''));
+  final double multiplier;
+  if (_absoluteSize.hasMatch(lineHeight)) {
+    final double pixels = parseSizeToPx(lineHeight);
+    // No text has lines of 2px: like in the README, `1.5px` means `1.5`
+    multiplier = pixels <= 2 ? pixels : pixels / fontSize;
   } else if (lineHeight.endsWith('%')) {
-    parsedValue =
-        fontSize * (double.parse(lineHeight.replaceAll('%', '')) / 100);
+    multiplier = double.parse(lineHeight.replaceAll('%', '')) / 100;
   } else if (lineHeight.endsWith('rem')) {
-    parsedValue = rootFontSize * double.parse(lineHeight.replaceAll('rem', ''));
+    multiplier = double.parse(lineHeight.replaceAll('rem', '')) *
+        rootFontSize /
+        fontSize;
   } else if (lineHeight.endsWith('em')) {
-    parsedValue = fontSize * double.parse(lineHeight.replaceAll('em', ''));
+    multiplier = double.parse(lineHeight.replaceAll('em', ''));
   } else if (lineHeight == 'normal') {
-    parsedValue = fontSize * normalLineHeightMultiplier;
+    multiplier = normalLineHeightMultiplier;
   } else if (lineHeight.startsWith(_cssVariables)) {
-    parsedValue = 1.0;
+    multiplier = 1.0;
   } else {
-    parsedValue = fontSize * (double.tryParse(lineHeight) ?? 1.0);
+    multiplier = double.tryParse(lineHeight) ?? 1.0;
   }
 
-  // Apply additional constraints
-  if (parsedValue < 1.0) {
-    parsedValue = 1.0;
-  } else if (parsedValue > 1.0 && parsedValue < 1.15) {
-    parsedValue = 1.0;
-  } else if (parsedValue > 1.15 && parsedValue < 1.25) {
-    parsedValue = 1.15;
-  } else if (parsedValue > 1.25 && parsedValue < 1.5) {
-    parsedValue = 1.5;
-  } else if (parsedValue > 1.5 && parsedValue < 2.0) {
-    parsedValue = 1.5;
-  } else if (parsedValue > 2.0) {
-    parsedValue = 2.0;
-  }
-
-  return parsedValue;
+  if (multiplier < 1.15) return 1.0;
+  if (multiplier < 1.25) return 1.15;
+  if (multiplier < 2.0) return 1.5;
+  return 2.0;
 }

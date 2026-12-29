@@ -133,9 +133,9 @@ void main() {
       final delta = converter.convert(html);
 
       final expectedDelta = Delta()
-        ..insert('This is a paragraph example',
-            {"line-height": 1.5, "size": "15", "font": "Tinos"})
-        ..insert('\n', {"align": "center", "direction": "rtl"})
+        ..insert('This is a paragraph example', {"size": "15", "font": "Tinos"})
+        ..insert(
+            '\n', {"align": "center", "direction": "rtl", "line-height": 1.5})
         ..insert('\n');
 
       expect(delta, expectedDelta);
@@ -187,6 +187,39 @@ void main() {
         final attributes = HtmlToDelta().convert(html).first.attributes ?? {};
         expect(attributes, isNot(contains('direction')), reason: html);
       }
+    });
+
+    test('Line height', () {
+      const lineHeights = {
+        'line-height: 1': 1.0,
+        'line-height: 1.15': 1.15,
+        'line-height: 1.25': 1.5,
+        'line-height: 1.5': 1.5,
+        'line-height: 2': 2.0,
+        'line-height: 3': 2.0,
+        'line-height: normal': 1.15,
+        'line-height: 150%': 1.5,
+        'line-height: 1.2em': 1.15,
+        'line-height: 1.5rem': 1.5,
+        'line-height: 24px': 1.5,
+        'line-height: 18pt': 1.5,
+        'line-height: 1.5px': 1.5,
+        'font-size: 12px; line-height: 24px': 2.0,
+        'line-height: 24px; font-size: 12px': 2.0,
+        'font-size: 24px; line-height: 1.5rem': 1.0,
+        'line-height: inherit': null,
+      };
+      lineHeights.forEach((style, lineHeight) {
+        for (final tag in ['p', 'h1']) {
+          final delta = HtmlToDelta().convert('<$tag style="$style">A</$tag>');
+
+          final lineEnd = delta
+              .toList()
+              .firstWhere((op) => op.data.toString().endsWith('\n'));
+          expect(delta.first.attributes?['line-height'], isNull, reason: style);
+          expect(lineEnd.attributes?['line-height'], lineHeight, reason: style);
+        }
+      });
     });
 
     test('Paragraph with spanned red text', () {
