@@ -2,6 +2,7 @@ import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_quill_delta_from_html/parser/pullquote_block_example.dart';
 import 'package:flutter_quill_delta_from_html/flutter_quill_delta_from_html.dart';
+import 'package:html/parser.dart' as dparser;
 
 void main() {
   group('HtmlToDelta tests', () {
@@ -256,6 +257,141 @@ void main() {
       ]) {
         expect(HtmlToDelta().convert(html), expectedDelta, reason: html);
       }
+    });
+
+    test('Only the first line of an item is in the list', () {
+      final expectedDelta = Delta()
+        ..insert('A')
+        ..insert('\n', {'list': 'bullet'})
+        ..insert('B\nC')
+        ..insert('\n', {'list': 'bullet'})
+        ..insert('\n');
+
+      for (final html in [
+        '<ul><li>A<br>B</li><li>C</li></ul>',
+        '<ul><li>A<br>B<br></li><li>C</li></ul>',
+        '<ul><li>A<br>B<br> </li><li>C</li></ul>',
+        '<ul><li><p>A<br>B</p></li><li>C</li></ul>',
+        '<ul><li><p>A<br></p><p>B</p></li><li>C</li></ul>',
+        '<ul><li><div>A<br>B</div></li><li>C</li></ul>',
+        '<ul><li><span>A<br>B</span></li><li>C<br></li></ul>',
+      ]) {
+        expect(HtmlToDelta().convert(html), expectedDelta, reason: html);
+      }
+    });
+
+    test('Item with only a line break is empty', () {
+      final expectedDelta = Delta()
+        ..insert('A')
+        ..insert('\n', {'list': 'bullet'})
+        ..insert('\n', {'list': 'bullet'})
+        ..insert('B')
+        ..insert('\n', {'list': 'bullet'})
+        ..insert('\n');
+
+      for (final html in [
+        '<ul><li>A</li><li></li><li>B</li></ul>',
+        '<ul><li>A</li><li><br></li><li>B</li></ul>',
+        '<ul><li>A</li><li><p><br></p></li><li>B</li></ul>',
+      ]) {
+        expect(HtmlToDelta().convert(html), expectedDelta, reason: html);
+      }
+    });
+
+    test('Line break before a nested list does not add a line', () {
+      expect(
+        HtmlToDelta().convert(
+          '<ul><li>A<br><ul><li>B<br>C</li></ul></li><li>D</li></ul>',
+        ),
+        Delta()
+          ..insert('A')
+          ..insert('\n', {'list': 'bullet'})
+          ..insert('B')
+          ..insert('\n', {'list': 'bullet', 'indent': 1})
+          ..insert('C\nD')
+          ..insert('\n', {'list': 'bullet'})
+          ..insert('\n'),
+      );
+    });
+
+    test('Text of an item in an indented document is in the list', () {
+      const html = '''
+<ul>
+  <li>A
+    <ul>
+      <li>B</li>
+    </ul>
+  </li>
+</ul>''';
+
+      expect(
+        HtmlToDelta().convertDocument(dparser.parse(html)).toList().take(4),
+        (Delta()
+              ..insert('A')
+              ..insert('\n', {'list': 'bullet'})
+              ..insert('B')
+              ..insert('\n', {'list': 'bullet', 'indent': 1}))
+            .toList(),
+      );
+    });
+
+    test('Block styles of an item are on the line of the item', () {
+      void expectLine(String content, Map<String, dynamic> attributes) {
+        expect(
+          HtmlToDelta().convert('<ul><li>$content</li></ul>'),
+          Delta()
+            ..insert('A')
+            ..insert('\n', {'list': 'bullet', ...attributes})
+            ..insert('\n'),
+          reason: content,
+        );
+      }
+
+      expectLine('<p style="text-align:center">A</p>', {'align': 'center'});
+      expectLine('<p dir="rtl">A</p>', {'direction': 'rtl'});
+      expectLine('<p style="padding-left:3em">A</p>', {});
+      expectLine('<h1>A</h1>', {'header': 1});
+      expectLine('<h2 align="right">A</h2>', {'header': 2, 'align': 'right'});
+      expectLine('<blockquote>A</blockquote>', {'blockquote': true});
+    });
+
+    test('Block after the text of an item is on its own line', () {
+      void expectBlock(String block, [Map<String, dynamic>? attributes]) {
+        expect(
+          HtmlToDelta().convert('<ul><li>A$block</li><li>C</li></ul>'),
+          Delta()
+            ..insert('A')
+            ..insert('\n', {'list': 'bullet'})
+            ..insert('B')
+            ..insert('\n', attributes)
+            ..insert('C')
+            ..insert('\n', {'list': 'bullet'})
+            ..insert('\n'),
+          reason: block,
+        );
+      }
+
+      expectBlock('<p>B</p>');
+      expectBlock('<p style="text-align:center">B</p>', {'align': 'center'});
+      expectBlock('<h1>B</h1>', {'header': 1});
+      expectBlock('<blockquote>B</blockquote>', {'blockquote': true});
+      expectBlock('<pre>B</pre>', {'code-block': true});
+    });
+
+    test('Code block of an item does not get the marker', () {
+      expect(
+        HtmlToDelta().convert(
+          '<ul><li><pre>A</pre></li><li><pre>B</pre>C</li></ul>',
+        ),
+        Delta()
+          ..insert('A')
+          ..insert('\n', {'code-block': true})
+          ..insert('B')
+          ..insert('\n', {'code-block': true})
+          ..insert('C')
+          ..insert('\n', {'list': 'bullet'})
+          ..insert('\n'),
+      );
     });
 
     test('Paragraphs around a list nested in an item are on their own line',

@@ -6,6 +6,9 @@ import 'package:flutter_quill_delta_from_html/parser/typedef/typedefs.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:flutter_quill_delta_from_html/parser/node_processor.dart';
 
+final RegExp _sourceIndentation = RegExp(r'\n[ \t]+');
+final RegExp _onlySpaces = RegExp(r'^[ \t]+$');
+
 /// Default implementation of `HtmlOperations` for converting common HTML to Delta operations.
 ///
 /// This class provides default implementations for converting common HTML elements
@@ -276,21 +279,53 @@ class DefaultHtmlToOperations extends HtmlOperations {
       if (indentLevel > 5) indentLevel = 5;
       if (indentLevel > 0) attributes['indent'] = indentLevel;
 
+      bool hasCodeLine = false;
       void endLine() {
-        if (ignoreBlockAttributesInsertion) return _startNewLine(delta);
+        if (ignoreBlockAttributesInsertion ||
+            hasCodeLine && _isAtLineStart(delta)) {
+          return _startNewLine(delta);
+        }
         ignoreBlockAttributesInsertion = true;
         delta.insert('\n', attributes);
       }
 
-      bool isAfterParagraph = false;
+      // The first line break of the content ends the line of the item
+      void insert(Object? data, [Map<String, dynamic>? format]) {
+        final int end = data is String ? data.indexOf('\n') : -1;
+        // The marker would split a code block
+        final bool isCode = format?.containsKey('code-block') ?? false;
+        if (end != -1 && isCode) hasCodeLine = true;
+        if (end == -1 || isCode || ignoreBlockAttributesInsertion) {
+          return delta.insert(data, format);
+        }
+        final String text = data as String;
+        final lineFormat = {...?format}..remove('indent');
+        ignoreBlockAttributesInsertion = true;
+        delta.insert(text.substring(0, end), format);
+        delta.insert('\n', {...attributes, ...lineFormat});
+        delta.insert(text.substring(end + 1), format);
+      }
+
+      bool isAfterBlock = false;
       for (final node in _contentOf(item)) {
         if (node.nodeType == dom.Node.TEXT_NODE) {
-          if (isAfterParagraph) {
-            if (node.text!.trim().isEmpty) continue;
+          final String text = node.text!.replaceAll(_sourceIndentation, '\n');
+          if (isAfterBlock) {
+            if (text.trim().isEmpty) continue;
             if (!_isAtLineStart(delta)) endLine();
           }
-          delta.insert(node.text);
-          isAfterParagraph = false;
+          final bool isAtLineStart = _isAtLineStart(delta);
+          if (ignoreBlockAttributesInsertion &&
+              isAtLineStart &&
+              _onlySpaces.hasMatch(text)) {
+            continue;
+          }
+          // Line breaks of the HTML source before the text do not end its line
+          final int start =
+              isAtLineStart ? text.length - text.trimLeft().length : 0;
+          delta.insert(text.substring(0, start));
+          insert(text.substring(start));
+          isAfterBlock = false;
         } else if (node.nodeType == dom.Node.ELEMENT_NODE) {
           final element = node as dom.Element;
           List<Operation> ops = [];
@@ -301,14 +336,15 @@ class DefaultHtmlToOperations extends HtmlOperations {
             endLine();
           }
           ops.addAll(resolveCurrentElement(element, indent));
+          final bool isBlock = _hasItsOwnLine(element);
           if (ops.isNotEmpty) {
-            if (isAfterParagraph && !_isAtLineStart(delta)) endLine();
-            isAfterParagraph = false;
+            if ((isAfterBlock || isBlock) && !_isAtLineStart(delta)) endLine();
+            isAfterBlock = false;
           }
           for (final op in ops) {
-            delta.insert(op.data, op.attributes);
+            insert(op.data, op.attributes);
           }
-          if (element.isParagraph) isAfterParagraph = true;
+          if (isBlock) isAfterBlock = true;
         }
       }
       endLine();
@@ -327,6 +363,14 @@ class DefaultHtmlToOperations extends HtmlOperations {
       }
     }
   }
+
+  /// Unlike `isBlock`, ignores the lists, which end the line of the item themselves.
+  bool _hasItsOwnLine(dom.Element element) =>
+      element.isParagraph ||
+      element.isHeader ||
+      element.isBlockquote ||
+      element.isCodeBlock ||
+      element.isTable;
 
   void _startNewLine(Delta delta) {
     if (!_isAtLineStart(delta)) delta.insert('\n');
