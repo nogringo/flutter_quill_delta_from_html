@@ -132,7 +132,10 @@ Map<String, dynamic> parseStyleAttribute(
           }
           break;
         case 'font-weight':
-          if (value == 'bold') {
+          // Browsers show the weights from 600 as bold
+          if (value == 'bold' ||
+              value == 'bolder' ||
+              (double.tryParse(value) ?? 0) >= 600) {
             attributes['bold'] = true;
           }
         default:
