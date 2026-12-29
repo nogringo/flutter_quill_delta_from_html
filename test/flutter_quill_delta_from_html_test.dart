@@ -1036,6 +1036,92 @@ void main() {
       expect(delta, expectedDelta);
     });
 
+    test('Every line of a block has its format', () {
+      void expectLines(String tag, Map<String, dynamic> attributes) {
+        final String name = tag.split(' ').first;
+        void expectDelta(String content, Delta expected) {
+          final String html = '<$tag>$content</$name>';
+          expect(
+            HtmlToDelta().convert(html),
+            expected..insert('\n'),
+            reason: html,
+          );
+        }
+
+        expectDelta(
+          'A<br>B',
+          Delta()
+            ..insert('A')
+            ..insert('\n', attributes)
+            ..insert('B')
+            ..insert('\n', attributes),
+        );
+        expectDelta(
+          '<b>A<br><br>B</b>C',
+          Delta()
+            ..insert('A', {'bold': true})
+            ..insert('\n\n', attributes)
+            ..insert('B', {'bold': true})
+            ..insert('C')
+            ..insert('\n', attributes),
+        );
+      }
+
+      expectLines('h1', {'header': 1});
+      expectLines('h2 align="right"', {'header': 2, 'align': 'right'});
+      expectLines('blockquote', {'blockquote': true});
+      expectLines('p style="text-align:center"', {'align': 'center'});
+      expectLines('p style="padding-left:100%"', {'indent': 1});
+      expectLines('p dir="rtl"', {'direction': 'rtl'});
+    });
+
+    test('Line break at the end of a block does not add a line', () {
+      void expectLine(String html, String text, Map<String, dynamic> format) {
+        expect(
+          HtmlToDelta().convert(html),
+          Delta()
+            ..insert(text)
+            ..insert('\n', format)
+            ..insert('\n'),
+          reason: html,
+        );
+      }
+
+      expectLine('<h1>A<br></h1>', 'A', {'header': 1});
+      expectLine('<h1><br></h1>', '', {'header': 1});
+      expectLine('<h1></h1>', '', {'header': 1});
+      expectLine('<blockquote>A<br></blockquote>', 'A', {'blockquote': true});
+      expectLine('<p align="center">A<br></p>', 'A', {'align': 'center'});
+      expectLine('<p align="center"><br></p>', '', {'align': 'center'});
+    });
+
+    test('Line break of the text does not get the inline format', () {
+      expect(
+        HtmlToDelta(replaceNormalNewLinesToBr: true)
+            .convert('<h1><b>A\nB</b></h1>'),
+        Delta()
+          ..insert('A', {'bold': true})
+          ..insert('\n', {'header': 1})
+          ..insert('B', {'bold': true})
+          ..insert('\n', {'header': 1})
+          ..insert('\n'),
+      );
+    });
+
+    test('Custom block keeps the format of its line in an aligned paragraph',
+        () {
+      expect(
+        HtmlToDelta(customBlocks: [_CustomLine()])
+            .convert('<p align="center"><custom text="A"></custom>B</p>'),
+        Delta()
+          ..insert('A')
+          ..insert('\n', {'align': 'center', 'custom': true})
+          ..insert('B')
+          ..insert('\n', {'align': 'center'})
+          ..insert('\n'),
+      );
+    });
+
     test('Text with different styles', () {
       const html =
           '<p>This is <strong>bold</strong>, <em>italic</em>, and <u>underlined</u> text.</p>';
@@ -1296,6 +1382,16 @@ void main() {
           ..insert('B\tC')
           ..insert('\n', {'align': 'right'})
           ..insert('D\tE\nF\tG\n'),
+      );
+      expectDelta(
+        '<table><tr><td align="center">A<br>B</td><td align="center">C</td></tr>'
+        '<tr><td>D</td><td align="center">E<br>F</td></tr></table>',
+        Delta()
+          ..insert('A')
+          ..insert('\n', {'align': 'center'})
+          ..insert('B\tC')
+          ..insert('\n', {'align': 'center'})
+          ..insert('D\tE\nF\n'),
       );
     });
 
@@ -1856,4 +1952,19 @@ class _ClassBlock extends CustomHtmlPart {
     Map<String, dynamic>? currentAttributes,
   }) =>
       [if (output.isNotEmpty) Operation.insert(output)];
+}
+
+class _CustomLine extends CustomHtmlPart {
+  @override
+  bool matches(dom.Element element) => element.localName == 'custom';
+
+  @override
+  List<Operation> convert(
+    dom.Element element, {
+    Map<String, dynamic>? currentAttributes,
+  }) =>
+      [
+        Operation.insert(element.attributes['text']),
+        Operation.insert('\n', {'custom': true}),
+      ];
 }
