@@ -55,6 +55,9 @@ void processNode(
       return;
     }
 
+    // Browsers give links their own color
+    if (node.isLink) newAttributes.remove('color');
+
     // Handle the style of the tag, which wins over the inherited one
     if (addSpanAttrs) {
       if (node.isSpan) {

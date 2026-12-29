@@ -3,6 +3,7 @@ import 'package:flutter_quill_delta_from_html/parser/custom_html_part.dart';
 import 'package:flutter_quill_delta_from_html/parser/extensions/node_ext.dart';
 import 'package:flutter_quill_delta_from_html/parser/html_to_operation.dart';
 import 'package:flutter_quill_delta_from_html/parser/html_utils.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/block_style.dart';
 import 'package:flutter_quill_delta_from_html/parser/typedef/typedefs.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:flutter_quill_delta_from_html/parser/node_processor.dart';
@@ -30,66 +31,39 @@ class DefaultHtmlToOperations extends HtmlOperations {
   @override
   List<Operation> paragraphToOp(dom.Element element) {
     final Delta delta = Delta();
-    final attributes = element.attributes;
-    Map<String, dynamic> inlineAttributes = {};
-    Map<String, dynamic> blockAttributes = {};
-    // Process the style attribute
-    if (attributes.containsKey('style') ||
-        attributes.containsKey('align') ||
-        attributes.containsKey('dir')) {
-      final String style = attributes['style'] ?? '';
-      final String? styles2 = attributes['align'];
-      final String? styles3 = attributes['dir'];
-      final styleAttributes = parseStyleAttribute(
-        element.localName!,
-        style,
-        onDetectLineheightCssVariable: onDetectLineheightCssVariable,
-      );
-      final alignAttribute = parseStyleAttribute(
-        element.localName!,
-        styles2 ?? '',
-        onDetectLineheightCssVariable: onDetectLineheightCssVariable,
-      );
-      final dirAttribute = parseStyleAttribute(
-        element.localName!,
-        styles3 ?? '',
-        onDetectLineheightCssVariable: onDetectLineheightCssVariable,
-      );
-      styleAttributes.addAll({...alignAttribute, ...dirAttribute});
-      if (styleAttributes.containsKey('align') ||
-          styleAttributes.containsKey('direction') ||
-          styleAttributes.containsKey('indent') ||
-          styleAttributes.containsKey('line-height')) {
-        blockAttributes['align'] = styleAttributes['align'];
-        blockAttributes['direction'] = styleAttributes['direction'];
-        blockAttributes['indent'] = styleAttributes['indent'];
-        blockAttributes['line-height'] = styleAttributes['line-height'];
-        styleAttributes.remove('align');
-        styleAttributes.remove('direction');
-        styleAttributes.remove('indent');
-        styleAttributes.remove('line-height');
-      }
-      inlineAttributes.addAll(styleAttributes);
-    }
-    final nodes = element.nodes;
+    final BlockStyle style = _styleOf(element);
     //this store into all nodes into a paragraph, and
     //ensure getting all attributes or tags into a paragraph
-    for (final node in nodes) {
-      processNode(
-        node,
-        inlineAttributes,
-        delta,
-        addSpanAttrs: true,
-        customBlocks: customBlocks,
-        onDetectLineheightCssVariable: onDetectLineheightCssVariable,
-      );
-    }
-    if (blockAttributes.isNotEmpty) {
-      blockAttributes.removeWhere((key, value) => value == null);
-      return _formatLines(delta, blockAttributes);
+    for (final node in element.nodes) {
+      _insertInline(node, style, delta);
     }
 
+    return style.line.isEmpty
+        ? delta.toList()
+        : _formatLines(delta, style.line);
+  }
+
+  List<Operation> _inlineToOp(dom.Node node, BlockStyle style) {
+    final Delta delta = Delta();
+    _insertInline(node, style, delta);
     return delta.toList();
+  }
+
+  BlockStyle _styleOf(dom.Element element) => BlockStyle.of(
+        element,
+        onDetectLineheightCssVariable: onDetectLineheightCssVariable,
+      );
+
+  /// Converts [node] as a part of a line of a block that has this [style].
+  void _insertInline(dom.Node node, BlockStyle style, Delta delta) {
+    processNode(
+      node,
+      style.text,
+      delta,
+      addSpanAttrs: true,
+      customBlocks: customBlocks,
+      onDetectLineheightCssVariable: onDetectLineheightCssVariable,
+    );
   }
 
   @override
@@ -161,107 +135,85 @@ class DefaultHtmlToOperations extends HtmlOperations {
   @override
   List<Operation> headerToOp(dom.Element element) {
     final Delta delta = Delta();
-    Map<String, dynamic> attributes = {};
-    Map<String, dynamic> blockAttributes = {};
-
-    if (element.attributes.containsKey('style') ||
-        element.attributes.containsKey('align') ||
-        element.attributes.containsKey('dir')) {
-      final String style = element.getSafeAttribute('style');
-      final String styles2 = element.getSafeAttribute('align');
-      final String styles3 = element.getSafeAttribute('dir');
-      final styleAttributes = parseStyleAttribute(
-        element.localName!,
-        style,
-        onDetectLineheightCssVariable: onDetectLineheightCssVariable,
-      );
-      final alignAttribute = parseStyleAttribute(
-        element.localName!,
-        styles2,
-        onDetectLineheightCssVariable: onDetectLineheightCssVariable,
-      );
-      final dirAttribute = parseStyleAttribute(
-        element.localName!,
-        styles3,
-        onDetectLineheightCssVariable: onDetectLineheightCssVariable,
-      );
-      styleAttributes.addAll({...alignAttribute, ...dirAttribute});
-      if (styleAttributes.containsKey('align') ||
-          styleAttributes.containsKey('direction') ||
-          styleAttributes.containsKey('indent') ||
-          styleAttributes.containsKey('line-height')) {
-        blockAttributes['align'] = styleAttributes['align'];
-        blockAttributes['direction'] = styleAttributes['direction'];
-        blockAttributes['indent'] = styleAttributes['indent'];
-        blockAttributes['line-height'] = styleAttributes['line-height'];
-        styleAttributes.remove('align');
-        styleAttributes.remove('direction');
-        styleAttributes.remove('indent');
-        styleAttributes.remove('line-height');
-      }
-      attributes.addAll(styleAttributes);
-    }
-
+    final BlockStyle style = _styleOf(element);
     final headerLevel = element.localName ?? 'h1';
-    blockAttributes['header'] = int.parse(headerLevel.substring(1));
 
-    final nodes = element.nodes;
-    for (final node in nodes) {
-      processNode(
-        node,
-        attributes,
-        delta,
-        addSpanAttrs: true,
-        customBlocks: customBlocks,
-        onDetectLineheightCssVariable: onDetectLineheightCssVariable,
-      );
+    for (final node in element.nodes) {
+      _insertInline(node, style, delta);
     }
-    blockAttributes.removeWhere((key, value) => value == null);
-    return _formatLines(delta, blockAttributes);
+    return _formatLines(
+      delta,
+      {...style.line, 'header': int.parse(headerLevel.substring(1))},
+    );
   }
 
   @override
   List<Operation> divToOp(dom.Element element) {
     final Delta delta = Delta();
-    Map<String, dynamic> attributes = {};
+    final BlockStyle style = _styleOf(element);
+    final bool hasLineStyle = style.line.isNotEmpty;
 
-    if (element.attributes.containsKey('style')) {
-      final String style = element.attributes['style']!;
-      final styleAttributes = parseStyleAttribute(
-        element.localName!,
-        style,
-        onDetectLineheightCssVariable: onDetectLineheightCssVariable,
-      );
-      attributes.addAll(styleAttributes);
-    }
-    for (final node in element.nodes) {
-      if (node.nodeType == dom.Node.TEXT_NODE) {
-        delta.insert(node.text);
-      } else if (node is dom.Element) {
-        final customOps = _customBlockToOp(node);
-        final ops = customOps ?? resolveCurrentElement(node);
-        for (final op in ops) {
-          delta.insert(op.data, op.attributes);
-        }
-        final bool needsNewLine = customOps == null
-            ? node.isParagraph
-            : (node.isParagraph || node.isBlock) &&
-                customOps.isNotEmpty &&
-                !customOps.last.data.toString().endsWith('\n');
-        if (needsNewLine) {
-          delta.insert('\n');
-        }
+    Delta line = Delta();
+    bool isBlankLine = true;
+    void endLine() {
+      List<Operation> ops = line.toList();
+      if (hasLineStyle) {
+        ops = isBlankLine ? [] : _formatLines(line, style.line);
       }
+      for (final op in ops) {
+        delta.insert(op.data, op.attributes);
+      }
+      line = Delta();
+      isBlankLine = true;
     }
+
+    for (final node in element.nodes) {
+      final customOps =
+          node is dom.Element ? _customBlockToOp(node, style) : null;
+      final bool isBlock = node is dom.Element &&
+          (customOps == null ? _isBlock(node) : node.isBlock);
+      if (!isBlock) {
+        for (final op in customOps ?? _inlineToOp(node, style)) {
+          line.insert(op.data, op.attributes);
+          final bool isLineBreak =
+              node is dom.Element && op.data.toString().contains('\n');
+          if (isLineBreak || !_isBlank(op)) isBlankLine = false;
+        }
+        continue;
+      }
+      endLine();
+      final ops = customOps ?? resolveCurrentElement(node);
+      for (final op in ops) {
+        delta.insert(op.data, op.attributes);
+      }
+      final bool needsNewLine = ops.isEmpty
+          ? customOps == null && node.isParagraph
+          : !_endsWithNewLine(ops.last) &&
+              (customOps != null || node.isParagraph || hasLineStyle);
+      if (needsNewLine) delta.insert('\n');
+    }
+    endLine();
 
     return delta.toList();
   }
 
+  /// Whether [element] is converted on its own, instead of as a part of a line.
+  bool _isBlock(dom.Element element) =>
+      element.isDivBlock ||
+      element.isContainer ||
+      _hasItsOwnLine(element) ||
+      const {'ul', 'ol', 'li'}.contains(element.localName);
+
   /// Converts [element] with the first of the [customBlocks] that matches it.
   ///
   /// Returns null if none of them does.
-  List<Operation>? _customBlockToOp(dom.Element element) =>
-      _customBlockFor(element)?.convert(element);
+  List<Operation>? _customBlockToOp(dom.Element element, [BlockStyle? style]) {
+    final Map<String, dynamic> attributes = {...?style?.text};
+    return _customBlockFor(element)?.convert(
+      element,
+      currentAttributes: attributes.isEmpty ? null : attributes,
+    );
+  }
 
   CustomHtmlPart? _customBlockFor(dom.Element element) =>
       customBlocks?.where((block) => block.matches(element)).firstOrNull;
@@ -301,7 +253,6 @@ class DefaultHtmlToOperations extends HtmlOperations {
     // `isList` is also true for any element that contains a checkbox
     if (!const {'ul', 'ol', 'li'}.contains(tagName)) return [];
 
-    final Map<String, dynamic> attributes = {};
     final List<dom.Node> nodes = tagName == 'li' ? [element] : element.nodes;
     final String listType = tagName == 'ol' ? 'ordered' : 'bullet';
     bool ignoreBlockAttributesInsertion = false;
@@ -312,19 +263,22 @@ class DefaultHtmlToOperations extends HtmlOperations {
       }
       _startNewLine(delta);
       ignoreBlockAttributesInsertion = false;
-      attributes['list'] = _checkState(item) ?? listType;
       // force always the max level indentation to be five
       if (indentLevel > 5) indentLevel = 5;
-      if (indentLevel > 0) attributes['indent'] = indentLevel;
+      final Map<String, dynamic> marker = {
+        'list': _checkState(item) ?? listType,
+        if (indentLevel > 0) 'indent': indentLevel,
+      };
+      BlockStyle style = _styleOf(item);
 
       bool hasCodeLine = false;
       void endLine() {
         if (ignoreBlockAttributesInsertion ||
             hasCodeLine && _isAtLineStart(delta)) {
-          return _startNewLine(delta);
+          return _startNewLine(delta, _withoutIndent(style.line));
         }
         ignoreBlockAttributesInsertion = true;
-        delta.insert('\n', attributes);
+        delta.insert('\n', {..._withoutIndent(style.line), ...marker});
       }
 
       // The first line break of the content ends the line of the item
@@ -337,10 +291,15 @@ class DefaultHtmlToOperations extends HtmlOperations {
           return delta.insert(data, format);
         }
         final String text = data as String;
-        final lineFormat = {...?format}..remove('indent');
+        // Otherwise it is the format of the text
+        final bool isLineEnd = text.replaceAll('\n', '').isEmpty;
         ignoreBlockAttributesInsertion = true;
         delta.insert(text.substring(0, end), format);
-        delta.insert('\n', {...attributes, ...lineFormat});
+        delta.insert('\n', {
+          ..._withoutIndent(style.line),
+          ...marker,
+          if (isLineEnd) ..._withoutIndent(format),
+        });
         delta.insert(text.substring(end + 1), format);
       }
 
@@ -362,7 +321,11 @@ class DefaultHtmlToOperations extends HtmlOperations {
           final int start =
               isAtLineStart ? text.length - text.trimLeft().length : 0;
           delta.insert(text.substring(0, start));
-          insert(text.substring(start));
+          if (text.trim().isNotEmpty) style = _styleOf(node.parent!);
+          insert(
+            text.substring(start),
+            style.text.isEmpty ? null : style.text,
+          );
           isAfterBlock = false;
         } else if (node.nodeType == dom.Node.ELEMENT_NODE) {
           final element = node as dom.Element;
@@ -374,14 +337,19 @@ class DefaultHtmlToOperations extends HtmlOperations {
           // if found, a element list, into another list, then this is a nested and must insert first the block attributes
           // to separate the current element from the nested list elements
           if (hasList) endLine();
-          ops.addAll(
-            _customBlockToOp(element) ??
-                resolveCurrentElement(element, indentLevel + 1),
-          );
           final bool isBlock = _hasItsOwnLine(element);
+          final BlockStyle elementStyle =
+              _styleOf(isBlock ? element : element.parent!);
+          ops.addAll(
+            _customBlockToOp(element, elementStyle) ??
+                (_isBlock(element)
+                    ? resolveCurrentElement(element, indentLevel + 1)
+                    : _inlineToOp(element, elementStyle)),
+          );
           if (ops.isNotEmpty) {
             if ((isAfterBlock || isBlock) && !_isAtLineStart(delta)) endLine();
             isAfterBlock = false;
+            style = elementStyle;
           }
           for (final op in ops) {
             insert(op.data, op.attributes);
@@ -435,9 +403,15 @@ class DefaultHtmlToOperations extends HtmlOperations {
       element.isCodeBlock ||
       element.isTable;
 
-  void _startNewLine(Delta delta) {
-    if (!_isAtLineStart(delta)) delta.insert('\n');
+  void _startNewLine(Delta delta, [Map<String, dynamic>? attributes]) {
+    if (_isAtLineStart(delta)) return;
+    final bool hasFormat = attributes != null && attributes.isNotEmpty;
+    delta.insert('\n', hasFormat ? attributes : null);
   }
+
+  /// The indentation of a list item is its level, not its padding.
+  Map<String, dynamic> _withoutIndent(Map<String, dynamic>? attributes) =>
+      {...?attributes}..remove('indent');
 
   /// Whether the last line of [delta] is empty or blank.
   bool _isAtLineStart(Delta delta) {
@@ -500,20 +474,13 @@ class DefaultHtmlToOperations extends HtmlOperations {
   @override
   List<Operation> blockquoteToOp(dom.Element element) {
     final Delta delta = Delta();
-    Map<String, dynamic> blockAttributes = {'blockquote': true};
+    final BlockStyle style = _styleOf(element);
 
     for (final node in element.nodes) {
-      processNode(
-        node,
-        {},
-        delta,
-        addSpanAttrs: true,
-        customBlocks: customBlocks,
-        onDetectLineheightCssVariable: onDetectLineheightCssVariable,
-      );
+      _insertInline(node, style, delta);
     }
 
-    return _formatLines(delta, blockAttributes);
+    return _formatLines(delta, {...style.line, 'blockquote': true});
   }
 
   /// Sets [attributes] on every line of [content], and ends the last one.
@@ -631,25 +598,9 @@ class DefaultHtmlToOperations extends HtmlOperations {
           final dom.Element nodeEl = node as dom.Element;
           if (nodeEl.localName == 'tr') {
             for (final dom.Element cellNodes in nodeEl.children) {
-              final List<Operation> cellOps = cellNodes.localName == 'td'
-                  ? paragraphToOp(cellNodes)
-                  : divToOp(cellNodes);
-              if (table['rows']['$rowIndex'] != null) {
-                table['rows']['$rowIndex'].addAll(
-                  cellOps
-                      .map<String>((
-                        Operation e,
-                      ) =>
-                          e.data!.toString())
-                      .toList(),
-                );
-                continue;
-              }
               table['rows']['$rowIndex'] = <String>[
-                ...cellOps.map<String>((
-                  Operation e,
-                ) =>
-                    e.data!.toString()),
+                ...?table['rows']['$rowIndex'],
+                ..._cellToText(cellNodes),
               ];
             }
             rowIndex++;
@@ -702,6 +653,16 @@ class DefaultHtmlToOperations extends HtmlOperations {
     }
 
     return delta.toList();
+  }
+
+  /// The text of [cell] in a single string, or nothing if it is empty.
+  List<String> _cellToText(dom.Element cell) {
+    final List<Operation> ops =
+        cell.localName == 'td' ? paragraphToOp(cell) : divToOp(cell);
+    // The line break that only holds the format of the cell
+    final Operation? last = ops.lastOrNull;
+    if (last?.data == '\n' && last?.attributes != null) ops.removeLast();
+    return [if (ops.isNotEmpty) ops.map((op) => op.data.toString()).join()];
   }
 
   _Cell _cellToOp(dom.Element cell) {
