@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter_quill_delta_from_html/parser/custom_html_part.dart';
 import 'package:flutter_quill_delta_from_html/parser/extensions/node_ext.dart';
@@ -13,6 +15,7 @@ final RegExp _leadingWhitespace = RegExp(r'^[ \t\n\r\f]+');
 final RegExp _trailingWhitespace = RegExp(r'[ \t\n\r\f]+$');
 final RegExp _sourceIndentation = RegExp(r'\n[ \t]+');
 final RegExp _onlySpaces = RegExp(r'^[ \t]+$');
+final RegExp _quillIndent = RegExp(r'^ql-indent-([1-8])$');
 
 typedef _Line = ({List<Operation> content, Map<String, dynamic> format});
 
@@ -283,6 +286,23 @@ class DefaultHtmlToOperations extends HtmlOperations {
     return null;
   }
 
+  /// The type that Quill 2 gives to [item], whatever the tag of its list.
+  String? _quillListType(dom.Element item) {
+    final String? type = item.attributes['data-list'];
+    return const {'ordered', 'bullet', 'checked', 'unchecked'}.contains(type)
+        ? type
+        : null;
+  }
+
+  /// The level that Quill gives to [item], as it does not nest its lists.
+  int? _quillIndentOf(dom.Element item) {
+    for (final name in item.classes) {
+      final String? level = _quillIndent.firstMatch(name)?.group(1);
+      if (level != null) return int.parse(level);
+    }
+    return null;
+  }
+
   @override
   List<Operation> listToOp(dom.Element element, [int indentLevel = 0]) {
     final Delta delta = Delta();
@@ -301,10 +321,10 @@ class DefaultHtmlToOperations extends HtmlOperations {
       _startNewLine(delta);
       ignoreBlockAttributesInsertion = false;
       // force always the max level indentation to be five
-      if (indentLevel > 5) indentLevel = 5;
+      final int level = min(_quillIndentOf(item) ?? indentLevel, 5);
       final Map<String, dynamic> marker = {
-        'list': _checkState(item) ?? listType,
-        if (indentLevel > 0) 'indent': indentLevel,
+        'list': _quillListType(item) ?? _checkState(item) ?? listType,
+        if (level > 0) 'indent': level,
       };
       BlockStyle style = _styleOf(item);
 
