@@ -568,6 +568,34 @@ void main() {
     });
   });
 
+  group('Indentation', () {
+    test('Level exported by vsc_quill_delta_to_html is kept', () {
+      for (var level = 1; level <= 5; level++) {
+        for (final side in ['left', 'right']) {
+          final html = '<p style="padding-$side:${level * 3.0}em">A</p>';
+          final expectedDelta = Delta()
+            ..insert('A')
+            ..insert('\n', {'indent': level})
+            ..insert('\n');
+
+          expect(HtmlToDelta().convert(html), expectedDelta, reason: html);
+        }
+      }
+    });
+
+    test('Every unit uses the same level size', () {
+      for (final value in ['6em', '6rem', '96px', '72pt', '6pc']) {
+        expect(parseToIndent(value), 2, reason: value);
+      }
+    });
+
+    test('Level is rounded and limited to five', () {
+      expect(parseToIndent('16px'), 0);
+      expect(parseToIndent('40px'), 1);
+      expect(parseToIndent('30em'), 5);
+    });
+  });
+
   group('Custom blocks matching a supported tag', () {
     void expectDelta(
       String html,
