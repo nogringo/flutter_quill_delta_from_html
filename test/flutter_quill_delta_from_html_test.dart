@@ -412,6 +412,141 @@ void main() {
       expect(delta, expectedDelta);
     });
 
+    test('List placed directly in another list is nested', () {
+      final expectedDelta = Delta()
+        ..insert('A')
+        ..insert('\n', {'list': 'bullet'})
+        ..insert('B')
+        ..insert('\n', {'list': 'ordered', 'indent': 1})
+        ..insert('C')
+        ..insert('\n', {'list': 'bullet', 'indent': 2})
+        ..insert('D')
+        ..insert('\n', {'list': 'bullet', 'indent': 1})
+        ..insert('E')
+        ..insert('\n', {'list': 'bullet'})
+        ..insert('\n');
+
+      for (final html in [
+        '<ul><li>A</li><ol><li>B</li><ul><li>C</li></ul></ol>'
+            '<ul><li>D</li></ul><li>E</li></ul>',
+        '<ul>\n <li>A</li>\n <ol>\n <li>B</li>\n <ul>\n <li>C</li>\n </ul>\n </ol>\n'
+            ' <ul>\n <li>D</li>\n </ul>\n <li>E</li>\n</ul>',
+      ]) {
+        expect(HtmlToDelta().convert(html), expectedDelta, reason: html);
+      }
+    });
+
+    test('Empty item of a list placed directly in another list is kept', () {
+      expect(
+        HtmlToDelta().convert('<ul><ul><li></li></ul></ul>'),
+        Delta()
+          ..insert('\n', {'list': 'bullet', 'indent': 1})
+          ..insert('\n'),
+      );
+    });
+
+    test('Content of a list outside of its items is kept as plain lines', () {
+      expect(
+        HtmlToDelta().convert(
+          '<ul>A <b>B</b><li>C</li><p>D</p><h1>E</h1>F<img src="i"></ul>',
+        ),
+        Delta()
+          ..insert('A ')
+          ..insert('B', {'bold': true})
+          ..insert('\nC')
+          ..insert('\n', {'list': 'bullet'})
+          ..insert('D\nE')
+          ..insert('\n', {'header': 1})
+          ..insert('F')
+          ..insert({'image': 'i'})
+          ..insert('\n'),
+      );
+    });
+
+    test('Spacing between the items of a list does not add a line', () {
+      final expectedDelta = Delta()
+        ..insert('A')
+        ..insert('\n', {'list': 'ordered'})
+        ..insert('B')
+        ..insert('\n', {'list': 'ordered'})
+        ..insert('\n');
+
+      for (final spacing in [
+        '\n  ',
+        '<br>',
+        '<p><br></p>',
+        '<p></p>',
+        '&nbsp;'
+      ]) {
+        final html = '<ol>$spacing<li>A</li>$spacing<li>B</li>$spacing</ol>';
+        expect(HtmlToDelta().convert(html), expectedDelta, reason: html);
+      }
+    });
+
+    test('Text after a nested list is on its own line', () {
+      final converter = HtmlToDelta();
+      final before = Delta()
+        ..insert('A')
+        ..insert('\n', {'list': 'bullet'})
+        ..insert('B')
+        ..insert('\n', {'list': 'bullet', 'indent': 1});
+      final after = Delta()
+        ..insert('D')
+        ..insert('\n', {'list': 'bullet'})
+        ..insert('\n');
+
+      expect(
+        converter.convert('<ul><li>A<ul><li>B</li></ul>C</li><li>D</li></ul>'),
+        before.concat(Delta()..insert('C\n')).concat(after),
+      );
+      expect(
+        converter.convert('<ul><li>A<ul><li>B</li></ul> </li><li>D</li></ul>'),
+        before.concat(Delta()..insert(' ')).concat(after),
+      );
+    });
+
+    test('Item without a list is a bullet', () {
+      final expectedDelta = Delta()
+        ..insert('A')
+        ..insert('\n', {'list': 'bullet'})
+        ..insert('B')
+        ..insert('\n', {'list': 'bullet', 'indent': 1})
+        ..insert('C')
+        ..insert('\n', {'list': 'checked'})
+        ..insert('\n');
+
+      for (final html in [
+        '<li>A<ul><li>B</li></ul></li><li data-checked="true">C</li>',
+        '<div><li>A<ul><li>B</li></ul></li><li data-checked="true">C</li></div>',
+      ]) {
+        expect(HtmlToDelta().convert(html), expectedDelta, reason: html);
+      }
+    });
+
+    test('Item with a checkbox and without a list is converted once', () {
+      for (final html in [
+        '<li><input type="checkbox" checked>A</li>',
+        '<div><li><input type="checkbox" checked>A</li></div>',
+      ]) {
+        expect(
+          HtmlToDelta().convert(html),
+          Delta()
+            ..insert('A')
+            ..insert('\n', {'list': 'checked'})
+            ..insert('\n'),
+          reason: html,
+        );
+      }
+    });
+
+    test('Checkbox without a list does not repeat its text', () {
+      for (final tag in ['div', 'p', 'span']) {
+        final html = '<$tag><input type="checkbox">A</$tag>';
+        expect(HtmlToDelta().convert(html), Delta()..insert('A\n'),
+            reason: html);
+      }
+    });
+
     test('Image', () {
       const html =
           '<p>This is an image:</p><img src="https://example.com/image.png" />';

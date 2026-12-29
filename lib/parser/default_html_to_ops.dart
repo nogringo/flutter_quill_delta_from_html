@@ -248,15 +248,13 @@ class DefaultHtmlToOperations extends HtmlOperations {
   List<Operation> listToOp(dom.Element element, [int indentLevel = 0]) {
     final Delta delta = Delta();
     final tagName = element.localName ?? 'ul';
-    final Map<String, dynamic> attributes = {};
-    final List<dom.Element> items =
-        element.children.where((child) => child.localName == 'li').toList();
+    // `isList` is also true for any element that contains a checkbox
+    if (!const {'ul', 'ol', 'li'}.contains(tagName)) return [];
 
-    if (tagName == 'ul') {
-      attributes['list'] = 'bullet';
-    } else if (tagName == 'ol') {
-      attributes['list'] = 'ordered';
-    }
+    final Map<String, dynamic> attributes = {
+      'list': tagName == 'ol' ? 'ordered' : 'bullet',
+    };
+    final List<dom.Node> nodes = tagName == 'li' ? [element] : element.nodes;
     var checkbox = element.querySelector('input[type="checkbox"]');
     if (checkbox != null) {
       // If a checkbox is found, determine if it's checked
@@ -268,7 +266,12 @@ class DefaultHtmlToOperations extends HtmlOperations {
       }
     }
     bool ignoreBlockAttributesInsertion = false;
-    for (final item in items) {
+    for (final item in nodes) {
+      if (item is! dom.Element || item.localName != 'li') {
+        _insertNonItem(item, delta, indentLevel);
+        continue;
+      }
+      _startNewLine(delta);
       ignoreBlockAttributesInsertion = false;
       int indent = indentLevel;
       if (checkbox == null) {
@@ -311,8 +314,46 @@ class DefaultHtmlToOperations extends HtmlOperations {
         delta.insert('\n', attributes);
       }
     }
+    _startNewLine(delta);
 
     return delta.toList();
+  }
+
+  /// Converts a child of a list that is not an item, such as text or another list.
+  void _insertNonItem(dom.Node node, Delta delta, int indentLevel) {
+    final List<Operation> ops = switch (node) {
+      dom.Text() => [Operation.insert(node.text)],
+      dom.Element() => resolveCurrentElement(node, indentLevel + 1),
+      _ => [],
+    };
+    if (_isAtLineStart(delta) && ops.every(_isSpacing)) return;
+
+    final bool isBlock = node is dom.Element && node.isBlock;
+    if (isBlock) _startNewLine(delta);
+    for (final op in ops) {
+      delta.insert(op.data, op.attributes);
+    }
+    if (isBlock) _startNewLine(delta);
+  }
+
+  void _startNewLine(Delta delta) {
+    if (!_isAtLineStart(delta)) delta.insert('\n');
+  }
+
+  /// Whether the last line of [delta] is empty or blank.
+  bool _isAtLineStart(Delta delta) {
+    for (final op in delta.toList().reversed) {
+      final Object? data = op.data;
+      if (data is! String) return false;
+      if (data.split('\n').last.trim().isNotEmpty) return false;
+      if (data.contains('\n')) return true;
+    }
+    return true;
+  }
+
+  bool _isSpacing(Operation op) {
+    final Object? data = op.data;
+    return op.attributes == null && data is String && data.trim().isEmpty;
   }
 
   @override
