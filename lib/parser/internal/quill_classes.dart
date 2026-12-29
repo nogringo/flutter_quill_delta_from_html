@@ -26,6 +26,24 @@ String _declarationOf(String format, String value) => switch (format) {
       _ => 'font-size: ${_sizes[value] ?? value}',
     };
 
+/// The formula that Quill shows in [element], or null if it is not one.
+///
+/// `vsc_quill_delta_to_html` has no `data-value`, only the text, with its line
+/// breaks as `<br>` tags.
+String? formulaOf(dom.Element element) {
+  if (element.localName != 'span' || !element.classes.contains('ql-formula')) {
+    return null;
+  }
+  final String? value = element.attributes['data-value'];
+  if (value != null) return value;
+
+  final dom.Element copy = element.clone(true);
+  for (final lineBreak in copy.querySelectorAll('br')) {
+    lineBreak.replaceWith(dom.Text('\n'));
+  }
+  return copy.text;
+}
+
 /// Whether [element] is a code block of Quill 2, or one of its lines.
 bool isQuillCodeBlock(dom.Element element) =>
     element.localName == 'div' &&

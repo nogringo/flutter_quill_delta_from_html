@@ -203,8 +203,9 @@ class HtmlToDelta {
       // Images, videos and custom blocks stay on the line of the previous block,
       // and a line break of the HTML source only ends it
       final bool startsNewLine = customOperations == null &&
-          start is String &&
-          (start != '\n' || node is dom.Element);
+          (start is String
+              ? start != '\n' || node is dom.Element
+              : start is Map && start.containsKey('formula'));
       if (isAfterBlock && startsNewLine) _endLine(delta);
 
       for (final op in operations) {
