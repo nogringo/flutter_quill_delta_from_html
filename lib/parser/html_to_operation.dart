@@ -32,6 +32,7 @@ abstract class HtmlOperations {
     if (element.localName == null) {
       return ops..add(Operation.insert(element.text));
     }
+    if (element.isContainer) return divToOp(element);
     // Inlines
     //
     // the current element could be into a <li> then it's node can be
@@ -89,9 +90,7 @@ abstract class HtmlOperations {
         transformTableAsEmbed,
       ));
     }
-    if (element.isUnsupported) {
-      ops.addAll(element.isContainer ? divToOp(element) : spanToOp(element));
-    }
+    if (element.isUnsupported) ops.addAll(spanToOp(element));
     return ops;
   }
 
