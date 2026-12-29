@@ -153,8 +153,7 @@ class HtmlToDelta {
     bool transformTableAsEmbed = false,
   }) {
     $document = $document.clone(true);
-    // Until #35 is fixed, they can be all that separates two nested blocks
-    _collapseSourceLineBreaks($document, keepAroundBlocks: true);
+    _collapseSourceLineBreaks($document);
     final Delta delta = Delta();
     final dom.Element? $body = $document.body;
     final dom.Element? $html = $document.documentElement;
@@ -213,8 +212,7 @@ class HtmlToDelta {
       }
       if (nextIsBlock) _endLine(delta);
 
-      isAfterBlock =
-          _isNextABlock(node, false) || isAfterBlock && start == null;
+      isAfterBlock = _endsWithBlock(node) || isAfterBlock && start == null;
     }
   }
 
@@ -270,17 +268,13 @@ class HtmlToDelta {
     return operations;
   }
 
-  void _collapseSourceLineBreaks(
-    dom.Document document, {
-    bool keepAroundBlocks = false,
-  }) {
+  void _collapseSourceLineBreaks(dom.Document document) {
     joinAttributeLines(document);
     // A line break of the text is converted like a `<br>`
     if (replaceNormalNewLinesToBr) return;
     SourceLineBreaksCollapser(
       customBlocks: customBlocks ?? [],
       isBlock: (node) => _isNextABlock(node, false),
-      keepAroundBlocks: keepAroundBlocks,
     ).collapse(document);
   }
 
@@ -295,7 +289,29 @@ class HtmlToDelta {
     // `shouldInsertANewLine` is the documented way to separate paragraphs (#17),
     // do not separate them twice
     if (nextNode.isParagraph && shouldInsertNewLine) return false;
-    return nextNode.isBlock || nextNode.isContainer;
+    return _hasBlockAtEdge(nextNode, (nodes) => nodes);
+  }
+
+  bool _endsWithBlock(dom.Node node) {
+    if (isBlockValidator != null) return _isNextABlock(node, false);
+    return node is dom.Element &&
+        _hasBlockAtEdge(node, (nodes) => nodes.reversed);
+  }
+
+  /// Whether [element] is a block, or an inline tag whose first node is one,
+  /// in the order given by [ordered].
+  bool _hasBlockAtEdge(
+    dom.Element element,
+    Iterable<dom.Node> Function(List<dom.Node> nodes) ordered,
+  ) {
+    if (!element.isInlineContainer) {
+      return element.isBlock || element.isContainer;
+    }
+    final dom.Node? edge = ordered(element.nodes)
+        .where((node) =>
+            node is dom.Element || _notASpace.hasMatch(node.text ?? ''))
+        .firstOrNull;
+    return edge is dom.Element && _hasBlockAtEdge(edge, ordered);
   }
 
   String _nameOf(dom.Node? node) =>

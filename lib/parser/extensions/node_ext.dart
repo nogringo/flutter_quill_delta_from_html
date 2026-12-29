@@ -1,3 +1,4 @@
+import 'package:flutter_quill_delta_from_html/parser/internal/block_tags.dart';
 import 'package:html/dom.dart';
 
 ///DOM Node extension to make more easy call certain operations or validations
@@ -92,8 +93,11 @@ extension NodeExt on Element {
     }
     return container.nodes.any((node) =>
         node is Text && node.text.trim().isNotEmpty ||
-        node is Element && node.isInline && !node.isParagraph);
+        node is Element && (node.isInline || node._isOtherInline));
   }
+
+  bool get _isOtherInline =>
+      isImg || isSuperscript || isUnsupported && !isContainer;
 
   ///Ensure to detect div html tags
   bool get isDivBlock => localName == 'div';
@@ -109,12 +113,19 @@ extension NodeExt on Element {
   bool get isUnsupported =>
       !_supportedTags.contains(localName) && !hasHiddenText;
 
-  ///Ensure to detect unsupported html tags that are not part of a line of text
+  ///Ensure to detect html tags without a line format of their own that contain blocks, or are made to
   bool get isContainer =>
-      isUnsupported &&
-      (_containerTags.contains(localName) ||
-          querySelectorAll('*').any((element) =>
-              element.isBlock || _containerTags.contains(element.localName)));
+      _containerTags.contains(localName) || isInlineContainer;
+
+  ///Ensure to detect html tags of a line of text that contain blocks, like a link around paragraphs
+  bool get isInlineContainer =>
+      !blockTags.contains(localName) &&
+      localName != 'code' &&
+      !hasHiddenText &&
+      _containsBlock;
+
+  bool get _containsBlock => children.any((element) =>
+      blockTags.contains(element.localName) || element._containsBlock);
 
   String getSafeAttribute(String attr) {
     return attributes[attr] ?? '';

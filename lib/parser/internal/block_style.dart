@@ -1,5 +1,6 @@
 import 'package:flutter_quill_delta_from_html/parser/extensions/node_ext.dart';
 import 'package:flutter_quill_delta_from_html/parser/html_utils.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/block_tags.dart';
 import 'package:flutter_quill_delta_from_html/parser/typedef/typedefs.dart';
 import 'package:html/dom.dart' as dom;
 
@@ -17,6 +18,8 @@ const Map<String, String> _inheritedProperties = {
 
 final Set<String> _inheritedAttributes = {
   ..._inheritedProperties.values,
+  'link',
+  'script',
   'strike',
   'underline',
 };
@@ -28,7 +31,8 @@ const Set<String> _lineAttributes = {
   'line-height',
 };
 
-/// The style of a block element, with what it inherits from the blocks around it.
+/// The style of an element that contains text or blocks, with what it inherits
+/// from the elements around it.
 class BlockStyle {
   /// The attributes of its text.
   final Map<String, dynamic> text = {};
@@ -48,20 +52,36 @@ class BlockStyle {
 
   static Map<String, dynamic> _attributesOf(
     dom.Element element,
-    CSSVarible? onDetectLineheightCssVariable,
-  ) {
+    CSSVarible? onDetectLineheightCssVariable, {
+    bool onlyInherited = false,
+  }) {
     final dom.Element? parent = element.parent;
     final Map<String, dynamic> attributes = {
       if (parent != null && !const {'body', 'html'}.contains(parent.localName))
-        ..._attributesOf(parent, onDetectLineheightCssVariable),
+        ..._attributesOf(
+          parent,
+          onDetectLineheightCssVariable,
+          onlyInherited: true,
+        ),
     };
-    attributes.removeWhere((name, _) => !_inheritedAttributes.contains(name));
     // Browsers give these to headings themselves
     if (element.isHeader) {
       attributes.remove('size');
       attributes.remove('bold');
     }
     if (element.localName == 'center') attributes['align'] = 'center';
+    if (element.isStrong) attributes['bold'] = true;
+    if (element.isItalic) attributes['italic'] = true;
+    if (element.isUnderline) attributes['underline'] = true;
+    if (element.isStrike) attributes['strike'] = true;
+    if (element.isSubscript) attributes['script'] = 'sub';
+    if (element.isSuperscript) attributes['script'] = 'super';
+    if (element.isLink) {
+      // Browsers give links their own color
+      attributes.remove('color');
+      final String? href = element.getAttribute('href');
+      if (href != null) attributes['link'] = href;
+    }
 
     final String style = element.getSafeAttribute('style');
     // Some values have no attribute, like `font-weight: normal`, but still
@@ -73,13 +93,14 @@ class BlockStyle {
     }
     if (element.attributes.containsKey('dir')) attributes.remove('direction');
 
+    final Map<String, dynamic> own = {};
     for (final value in [
       style,
       // The one of a table moves the table, not its text
       if (element.localName != 'table') element.getSafeAttribute('align'),
       element.getSafeAttribute('dir'),
     ]) {
-      attributes.addAll(
+      own.addAll(
         parseStyleAttribute(
           element.localName!,
           value,
@@ -87,6 +108,14 @@ class BlockStyle {
         ),
       );
     }
-    return attributes;
+    final bool isInline = !blockTags.contains(element.localName);
+    if (isInline) own.remove('indent');
+    if (onlyInherited) {
+      // The background of a line of text also applies to the blocks inside
+      own.removeWhere((name, _) =>
+          !_inheritedAttributes.contains(name) &&
+          !(isInline && name == 'background'));
+    }
+    return attributes..addAll(own);
   }
 }

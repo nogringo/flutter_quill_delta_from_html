@@ -1,5 +1,6 @@
 import 'package:flutter_quill_delta_from_html/parser/custom_html_part.dart';
 import 'package:flutter_quill_delta_from_html/parser/extensions/node_ext.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/block_tags.dart';
 import 'package:html/dom.dart' as dom;
 
 final RegExp _whitespace = RegExp(r'[ \t\n\r\f]+');
@@ -36,7 +37,6 @@ class SourceLineBreaksCollapser {
   SourceLineBreaksCollapser({
     required this.customBlocks,
     required this.isBlock,
-    required this.keepAroundBlocks,
   });
 
   final List<CustomHtmlPart> customBlocks;
@@ -44,13 +44,10 @@ class SourceLineBreaksCollapser {
   /// Whether the converter starts a new line before a child of `<body>`.
   final bool Function(dom.Node? node) isBlock;
 
-  /// Whether to keep the line breaks at the edges of the blocks.
-  final bool keepAroundBlocks;
-
   _Position _position = _Position.blockEdge;
 
   /// A line break that is a space only if the line goes on after it.
-  ({dom.Text node, String source, bool needsSpace})? _pending;
+  ({dom.Text node, bool needsSpace})? _pending;
 
   final Set<dom.Node> _parentsToClean = {};
 
@@ -86,7 +83,7 @@ class SourceLineBreaksCollapser {
     if (element.isBreakLine) {
       _pending = null;
       _position = _Position.afterBreakLine;
-    } else if (_blockTags.contains(element.localName) || element.isCodeBlock) {
+    } else if (blockTags.contains(element.localName) || element.isCodeBlock) {
       _endBlock();
       if (element.localName != 'pre') _visitChildren(element);
       _endBlock();
@@ -116,24 +113,19 @@ class SourceLineBreaksCollapser {
       if (_position != _Position.blockEdge) {
         _pending ??= (
           node: node,
-          source: text,
           needsSpace: _position == _Position.afterContent,
         );
-        _clear(node);
-      } else if (!keepAroundBlocks) {
-        _clear(node);
       }
+      _clear(node);
       return;
     }
 
     final Match? leading = breaks.where((e) => e.start == 0).firstOrNull;
     final Match? trailing =
         breaks.where((e) => e.end == text.length).firstOrNull;
-    final String prefix = switch (_position) {
-      _Position.blockEdge when keepAroundBlocks => leading?[0] ?? '',
-      _Position.afterContent when leading != null && _pending == null => ' ',
-      _ => '',
-    };
+    final bool needsSpace = _position == _Position.afterContent &&
+        leading != null &&
+        _pending == null;
     final String content = _replaceLineBreaks(
       text.substring(leading?.end ?? 0, trailing?.start ?? text.length),
       ' ',
@@ -141,9 +133,9 @@ class SourceLineBreaksCollapser {
 
     _continueLine(
         withSpace: leading != null || !content.startsWith(_whitespace));
-    node.data = '$prefix$content';
+    node.data = needsSpace ? ' $content' : content;
     if (trailing != null) {
-      _pending = (node: node, source: trailing[0]!, needsSpace: true);
+      _pending = (node: node, needsSpace: true);
     } else if (_whitespace.hasMatch(content[content.length - 1])) {
       _position = _Position.afterSpace;
     }
@@ -158,9 +150,6 @@ class SourceLineBreaksCollapser {
   }
 
   void _endBlock() {
-    if (_pending case final pending? when keepAroundBlocks) {
-      pending.node.appendData(pending.source);
-    }
     _pending = null;
     _position = _Position.blockEdge;
   }
@@ -172,51 +161,3 @@ class SourceLineBreaksCollapser {
 
   bool _isBlank(dom.Text node) => node.data.replaceAll(_whitespace, '').isEmpty;
 }
-
-const Set<String> _blockTags = {
-  'address',
-  'article',
-  'aside',
-  'blockquote',
-  'body',
-  'caption',
-  'center',
-  'dd',
-  'details',
-  'dialog',
-  'div',
-  'dl',
-  'dt',
-  'fieldset',
-  'figcaption',
-  'figure',
-  'footer',
-  'form',
-  'h1',
-  'h2',
-  'h3',
-  'h4',
-  'h5',
-  'h6',
-  'head',
-  'header',
-  'hr',
-  'html',
-  'legend',
-  'li',
-  'main',
-  'nav',
-  'ol',
-  'p',
-  'pre',
-  'section',
-  'summary',
-  'table',
-  'tbody',
-  'td',
-  'tfoot',
-  'th',
-  'thead',
-  'tr',
-  'ul',
-};

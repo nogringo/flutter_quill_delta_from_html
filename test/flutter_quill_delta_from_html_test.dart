@@ -1113,6 +1113,20 @@ void main() {
       );
     });
 
+    test('Code next to an image or any inline tag is inline', () {
+      for (final html in [
+        '<div><img src="i"><code>A</code></div>',
+        '<div><sup>1</sup> <code>A</code></div>',
+        '<div><small>B</small> <code>A</code></div>',
+      ]) {
+        final code = HtmlToDelta()
+            .convert(html)
+            .toList()
+            .firstWhere((op) => op.data == 'A');
+        expect(code.attributes, {'code': true}, reason: html);
+      }
+    });
+
     test('Code without text around it is a code block', () {
       expect(
         HtmlToDelta().convert('<p>a</p><code>b</code><p>c</p>'),
@@ -1696,7 +1710,7 @@ void main() {
         HtmlToDelta().convertDocument(
           dparser.parse('A\n  <div>B</div>\n  C'),
         ),
-        Delta()..insert('A\n  B\n  C\n'),
+        Delta()..insert('A\nB\nC\n'),
       );
     });
 
@@ -1888,7 +1902,7 @@ void main() {
       );
     });
 
-    test('convertDocument still separates nested blocks with them', () {
+    test('convertDocument does not change the document', () {
       final document = dparser.parse(
         '<div><div>a\nb</div>\n<div>c</div></div>',
       );
@@ -2407,6 +2421,290 @@ void main() {
       );
 
       expect(delta.first.attributes, containsPair('color', '#ff0000'));
+    });
+  });
+
+  group('Blocks inside another element (#35)', () {
+    const quote = {'blockquote': true};
+    const bullet = {'list': 'bullet'};
+    const bold = {'bold': true};
+
+    void expectDelta(String html, Delta expected, {HtmlToDelta? converter}) {
+      converter ??= HtmlToDelta();
+      expect(converter.convert(html), expected, reason: html);
+      expect(
+        converter.convertDocument(dparser.parse(html)),
+        expected,
+        reason: 'convertDocument: $html',
+      );
+    }
+
+    void expectText(String html, String expected) =>
+        expectDelta(html, Delta()..insert(expected));
+
+    test('Are on their own line in a div', () {
+      expectText('<div><div>A</div><div>B</div></div>', 'A\nB\n');
+      expectText('<div>A<div>B</div>C</div>', 'A\nB\nC\n');
+      expectText('<div>A<p>B</p>C</div>D', 'A\nB\nC\nD\n');
+      expectText('<div>A<div></div>B</div>', 'A\nB\n');
+      expectText('<div><section>A</section><p>B</p></div>', 'A\nB\n');
+      expectText('<dl><dt>A</dt><dd>B</dd></dl>', 'A\nB\n');
+      expectDelta(
+        '<div>A<h1>B</h1>C<ul><li>D</li></ul>E</div>',
+        Delta()
+          ..insert('A\nB')
+          ..insert('\n', {'header': 1})
+          ..insert('C\nD')
+          ..insert('\n', bullet)
+          ..insert('E\n'),
+      );
+      expectDelta(
+        '<div><div><img src="i"></div><div>A</div></div>',
+        Delta()
+          ..insert({'image': 'i'})
+          ..insert('\nA\n'),
+      );
+    });
+
+    test('Are not separated twice', () {
+      expectText('<div><p>A</p><p><br></p><p>B</p></div>', 'A\n\nB\n');
+      expectText(
+          '<div><div>A</div><div><br></div><div>B</div></div>', 'A\n\nB\n');
+      expectText('<div>A<br><div>B<br></div>C</div>', 'A\nB\nC\n');
+      expectText('<div><p>A</p> <p>B</p> </div><p>C</p>', 'A\nB\nC\n');
+      expectText(
+        '<div>\n  <div>\n    A\n  </div>\n  <div>B</div>\n</div>',
+        'A\nB\n',
+      );
+    });
+
+    test('Non-breaking space is a blank line', () {
+      expectText(
+        '<div><div>A</div><div>&nbsp;</div><div>B</div></div>',
+        'A\n\u00a0\nB\n',
+      );
+      expectDelta(
+        '<ul><li><div>A</div><div>&nbsp;</div><div>B</div></li></ul>',
+        Delta()
+          ..insert('A')
+          ..insert('\n', bullet)
+          ..insert('\u00a0\nB\n'),
+      );
+    });
+
+    test('Keep their format in a quote and a heading', () {
+      expectDelta(
+        '<blockquote><p>A</p><p><br></p><p>B</p>C</blockquote>',
+        Delta()
+          ..insert('A')
+          ..insert('\n\n', quote)
+          ..insert('B')
+          ..insert('\n', quote)
+          ..insert('C')
+          ..insert('\n', quote)
+          ..insert('\n'),
+      );
+      expectDelta(
+        '<blockquote><h1>A</h1><p align="center">B</p>'
+        '<ul><li>C</li></ul></blockquote>',
+        Delta()
+          ..insert('A')
+          ..insert('\n', {...quote, 'header': 1})
+          ..insert('B')
+          ..insert('\n', {...quote, 'align': 'center'})
+          ..insert('C')
+          ..insert('\n', {...quote, ...bullet})
+          ..insert('\n'),
+      );
+      expectDelta(
+        '<blockquote dir="rtl"><p dir="ltr">A</p>B</blockquote>',
+        Delta()
+          ..insert('A')
+          ..insert('\n', quote)
+          ..insert('B')
+          ..insert('\n', {...quote, 'direction': 'rtl'})
+          ..insert('\n'),
+      );
+      expectDelta(
+        '<h1><div>A</div><div>B</div></h1>',
+        Delta()
+          ..insert('A')
+          ..insert('\n', {'header': 1})
+          ..insert('B')
+          ..insert('\n', {'header': 1})
+          ..insert('\n'),
+      );
+    });
+
+    test('Keep the format of the inline tags around them', () {
+      expectDelta(
+        '<b><p>A</p><p><br></p><p>B</p></b>',
+        Delta()
+          ..insert('A', bold)
+          ..insert('\n\n')
+          ..insert('B', bold)
+          ..insert('\n'),
+      );
+      expectDelta(
+        '<b>A<ul><li>B</li></ul></b>',
+        Delta()
+          ..insert('A', bold)
+          ..insert('\n')
+          ..insert('B', bold)
+          ..insert('\n', bullet)
+          ..insert('\n'),
+      );
+      expectDelta(
+        '<a href="l"><div><p style="color:#ff0000">A</p></div></a>',
+        Delta()
+          ..insert('A', {'link': 'l', 'color': '#ff0000'})
+          ..insert('\n'),
+      );
+      expectDelta(
+        '<div style="color:#ff0000"><a href="l"><p>A</p></a></div>',
+        Delta()
+          ..insert('A', {'link': 'l'})
+          ..insert('\n'),
+      );
+      expectDelta(
+        '<span style="background-color:#ffff00"><div><p>A</p></div></span>',
+        Delta()
+          ..insert('A', {'background': '#ffff00'})
+          ..insert('\n'),
+      );
+      expectDelta(
+        '<b><p style="font-weight:normal">A</p><p>B</p></b>',
+        Delta()
+          ..insert('A\n')
+          ..insert('B', bold)
+          ..insert('\n'),
+      );
+    });
+
+    test('Inline tag around them does not split the line it starts in', () {
+      final expected = Delta()
+        ..insert('A ')
+        ..insert('B', bold)
+        ..insert('\n')
+        ..insert('C', bold)
+        ..insert('\n')
+        ..insert('D', bold)
+        ..insert(' E\n');
+
+      expectDelta('A <b>B<p>C</p>D</b> E', expected);
+      expectDelta('<div>A <b>B<p>C</p>D</b> E</div>', expected);
+    });
+
+    test('Text copied from Google Docs', () {
+      expectDelta(
+        '<b style="font-weight:normal;" id="docs-internal-guid-1">'
+        '<h1 dir="ltr"><span style="font-weight:400">A</span></h1>'
+        '<p dir="ltr"><span style="font-weight:700">B</span></p><br>'
+        '<ul><li dir="ltr"><p dir="ltr"><span>C</span></p></li>'
+        '<li dir="ltr"><p dir="ltr"><span>D</span></p></li></ul></b>',
+        Delta()
+          ..insert('A')
+          ..insert('\n', {'header': 1})
+          ..insert('B', bold)
+          ..insert('\n\nC')
+          ..insert('\n', bullet)
+          ..insert('D')
+          ..insert('\n', bullet)
+          ..insert('\n'),
+      );
+    });
+
+    test('Are on their own line in a list item', () {
+      for (final html in [
+        '<ul><li><p>A</p><p>B</p></li><li>C</li></ul>',
+        '<ul><li><div>A</div><div>B</div></li><li>C</li></ul>',
+        '<ul><li>A<div>B</div></li><li>C</li></ul>',
+        '<ul><li><span>A<p>B</p></span></li><li>C</li></ul>',
+      ]) {
+        expectDelta(
+          html,
+          Delta()
+            ..insert('A')
+            ..insert('\n', bullet)
+            ..insert('B\nC')
+            ..insert('\n', bullet)
+            ..insert('\n'),
+        );
+      }
+    });
+
+    test('Are on their own line in a cell', () {
+      expectText(
+        '<table><tr><td><p>A</p><p>B</p></td><td>C</td></tr></table>',
+        'A\nB\tC\n',
+      );
+      expectText(
+        '<table><tr><td><table><tr><td>A</td><td>B</td></tr></table></td><td>C</td></tr></table>',
+        'A\tB\tC\n',
+      );
+      expectText(
+        '<div><p>A</p><table><tr><td>B</td><td>C</td></tr></table>D</div>',
+        'A\nB\tC\nD\n',
+      );
+      expectDelta(
+        '<table><tr><td>A</td><td><h1>B</h1><p>C</p><ul><li>D</li><li>E</li></ul></td></tr></table>',
+        Delta()
+          ..insert('A\tB\nC\nD')
+          ..insert('\n', bullet)
+          ..insert('E')
+          ..insert('\n', bullet)
+          ..insert('\n'),
+      );
+      expect(
+        HtmlToDelta()
+            .convert(
+              '<table><tr><td><p>A</p><p>B</p></td></tr></table>',
+              transformTableAsEmbed: true,
+            )
+            .first
+            .data,
+        {
+          'table': {
+            'headers': <String, dynamic>{},
+            'rows': {
+              '0': ['A\nB'],
+            },
+          },
+        },
+      );
+    });
+
+    test('Are the lines of a code block', () {
+      for (final html in [
+        '<pre><div>A</div><div>  </div><div>B</div></pre>',
+        '<pre><code><div>A</div><div>  </div><div>B</div></code></pre>',
+      ]) {
+        expectDelta(
+          html,
+          Delta()
+            ..insert('A')
+            ..insert('\n', {'code-block': true})
+            ..insert('  ')
+            ..insert('\n', {'code-block': true})
+            ..insert('B')
+            ..insert('\n', {'code-block': true})
+            ..insert('\n'),
+        );
+      }
+    });
+
+    test('Custom block gets the format of the tags around it', () {
+      expectDelta(
+        '<b>A<div>B</div>C</b>',
+        Delta()
+          ..insert('A', bold)
+          ..insert('\n')
+          ..insert('@B', bold)
+          ..insert('\n')
+          ..insert('C', bold)
+          ..insert('\n'),
+        converter: HtmlToDelta(customBlocks: [_TagBlock('div')]),
+      );
     });
   });
 }
