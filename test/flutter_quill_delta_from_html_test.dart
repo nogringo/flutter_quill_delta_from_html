@@ -336,6 +336,32 @@ void main() {
       expect(delta, expectedDelta);
     });
 
+    test('Font weight', () {
+      const fontWeights = {
+        'bold': true,
+        'bolder': true,
+        '600': true,
+        '700': true,
+        '900': true,
+        'normal': null,
+        'lighter': null,
+        '100': null,
+        '400': null,
+        '500': null,
+        'var(--weight)': null,
+      };
+      fontWeights.forEach((weight, bold) {
+        for (final html in [
+          '<p style="font-weight:$weight">A</p>',
+          '<p><span style="font-weight: $weight;">A</span></p>',
+        ]) {
+          final delta = HtmlToDelta().convert(html);
+
+          expect(delta.first.attributes?['bold'], bold, reason: html);
+        }
+      });
+    });
+
     test('Combined styles and link', () {
       const html =
           '<p>This is a <strong><a href="https://example.com">bold link</a></strong> with text.</p>';
