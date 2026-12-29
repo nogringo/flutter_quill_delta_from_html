@@ -54,7 +54,14 @@ Map<String, dynamic> parseStyleAttribute(
 
       switch (key) {
         case 'text-align':
-          attributes['align'] = value;
+          if (value case 'left' || 'center' || 'right' || 'justify') {
+            attributes['align'] = value;
+          }
+          break;
+        case 'direction':
+          if (value == 'rtl') {
+            attributes['direction'] = value;
+          }
           break;
         case 'color':
           final color = validateAndGetColor(value);
