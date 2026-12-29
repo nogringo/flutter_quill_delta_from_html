@@ -244,6 +244,34 @@ class DefaultHtmlToOperations extends HtmlOperations {
     return delta.toList();
   }
 
+  /// Returns `checked` or `unchecked`, or `null` if [item] is not a task.
+  String? _checkState(dom.Element item) {
+    final dom.Element? checkbox = _findCheckbox(item);
+    if (checkbox != null) {
+      return checkbox.attributes.containsKey('checked')
+          ? 'checked'
+          : 'unchecked';
+    }
+    return parseStyleAttribute(
+      item.localName!,
+      item.getSafeAttribute('data-checked'),
+    )['list'];
+  }
+
+  /// Finds the first checkbox in [element], ignoring the ones of nested lists.
+  dom.Element? _findCheckbox(dom.Element element) {
+    for (final child in element.children) {
+      if (const {'ul', 'ol', 'li'}.contains(child.localName)) continue;
+      if (child.localName == 'input' &&
+          child.attributes['type'] == 'checkbox') {
+        return child;
+      }
+      final dom.Element? checkbox = _findCheckbox(child);
+      if (checkbox != null) return checkbox;
+    }
+    return null;
+  }
+
   @override
   List<Operation> listToOp(dom.Element element, [int indentLevel = 0]) {
     final Delta delta = Delta();
@@ -251,20 +279,9 @@ class DefaultHtmlToOperations extends HtmlOperations {
     // `isList` is also true for any element that contains a checkbox
     if (!const {'ul', 'ol', 'li'}.contains(tagName)) return [];
 
-    final Map<String, dynamic> attributes = {
-      'list': tagName == 'ol' ? 'ordered' : 'bullet',
-    };
+    final Map<String, dynamic> attributes = {};
     final List<dom.Node> nodes = tagName == 'li' ? [element] : element.nodes;
-    var checkbox = element.querySelector('input[type="checkbox"]');
-    if (checkbox != null) {
-      // If a checkbox is found, determine if it's checked
-      bool isChecked = checkbox.attributes.containsKey('checked');
-      if (isChecked) {
-        attributes['list'] = 'checked';
-      } else {
-        attributes['list'] = 'unchecked';
-      }
-    }
+    final String listType = tagName == 'ol' ? 'ordered' : 'bullet';
     bool ignoreBlockAttributesInsertion = false;
     for (final item in nodes) {
       if (item is! dom.Element || item.localName != 'li') {
@@ -274,20 +291,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
       _startNewLine(delta);
       ignoreBlockAttributesInsertion = false;
       int indent = indentLevel;
-      if (checkbox == null) {
-        final dataChecked = item.getSafeAttribute('data-checked');
-        final blockAttrs = parseStyleAttribute(
-          element.localName!,
-          dataChecked,
-          onDetectLineheightCssVariable: onDetectLineheightCssVariable,
-        );
-        var isCheckList = item.localName == 'li' &&
-            blockAttrs.isNotEmpty &&
-            blockAttrs.containsKey('list');
-        if (isCheckList) {
-          attributes['list'] = blockAttrs['list'];
-        }
-      }
+      attributes['list'] = _checkState(item) ?? listType;
       // force always the max level indentation to be five
       if (indentLevel > 5) indentLevel = 5;
       if (indentLevel > 0) attributes['indent'] = indentLevel;
