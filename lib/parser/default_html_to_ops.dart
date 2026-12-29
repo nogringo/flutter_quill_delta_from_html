@@ -257,7 +257,6 @@ class DefaultHtmlToOperations extends HtmlOperations {
     bool ignoreBlockAttributesInsertion = false;
     for (final item in items) {
       ignoreBlockAttributesInsertion = false;
-      int indent = indentLevel;
       if (checkbox == null) {
         final dataChecked = item.getSafeAttribute('data-checked');
         final blockAttrs = parseStyleAttribute(
@@ -297,10 +296,9 @@ class DefaultHtmlToOperations extends HtmlOperations {
           // if found, a element list, into another list, then this is a nested and must insert first the block attributes
           // to separate the current element from the nested list elements
           if (element.isList) {
-            indent++;
             endLine();
           }
-          ops.addAll(resolveCurrentElement(element, indent));
+          ops.addAll(resolveCurrentElement(element, indentLevel + 1));
           if (ops.isNotEmpty) {
             if (isAfterParagraph && !_isAtLineStart(delta)) endLine();
             isAfterParagraph = false;
