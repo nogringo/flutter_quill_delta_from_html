@@ -365,19 +365,36 @@ class DefaultHtmlToOperations extends HtmlOperations {
 
   @override
   List<Operation> codeblockToOp(dom.Element element) {
-    final Delta delta = Delta();
+    final Delta content = Delta();
     Map<String, dynamic> blockAttributes = {'code-block': true};
 
     for (final node in element.nodes) {
       processNode(
         node,
         {},
-        delta,
+        content,
         onDetectLineheightCssVariable: onDetectLineheightCssVariable,
       );
     }
 
-    delta.insert('\n', blockAttributes);
+    final Delta delta = Delta();
+    for (final op in content.toList()) {
+      final Object? data = op.data;
+      if (data is! String) {
+        delta.insert(data, op.attributes);
+        continue;
+      }
+      final List<String> lines = data.split('\n');
+      for (int i = 0; i < lines.length; i++) {
+        if (i > 0) delta.insert('\n', blockAttributes);
+        delta.insert(lines[i], op.attributes);
+      }
+    }
+    // Like in browsers, a line break at the very end does not add a line
+    final Object? lastData = content.isEmpty ? null : content.last.data;
+    if (lastData is! String || !lastData.endsWith('\n')) {
+      delta.insert('\n', blockAttributes);
+    }
 
     return delta.toList();
   }
