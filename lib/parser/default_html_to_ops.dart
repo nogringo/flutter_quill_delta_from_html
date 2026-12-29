@@ -297,9 +297,13 @@ class DefaultHtmlToOperations extends HtmlOperations {
         } else if (node.nodeType == dom.Node.ELEMENT_NODE) {
           final element = node as dom.Element;
           List<Operation> ops = [];
+          // `isList` is also true for any element that contains a checkbox
+          final bool hasList = element.isList &&
+              (const {'ul', 'ol', 'li'}.contains(element.localName) ||
+                  element.querySelector('ul, ol, li') != null);
           // if found, a element list, into another list, then this is a nested and must insert first the block attributes
           // to separate the current element from the nested list elements
-          if (element.isList) {
+          if (hasList) {
             indent++;
             ignoreBlockAttributesInsertion = true;
             delta.insert('\n', attributes);
