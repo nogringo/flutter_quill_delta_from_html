@@ -93,9 +93,8 @@ class DefaultHtmlToOperations extends HtmlOperations {
         style ?? '',
         onDetectLineheightCssVariable: onDetectLineheightCssVariable,
       );
-      if (styleAttributes.containsKey('align')) {
-        styleAttributes.remove('align');
-      }
+      styleAttributes.remove('align');
+      styleAttributes.remove('indent');
       inlineAttributes.addAll(styleAttributes);
     }
     final nodes = element.nodes;

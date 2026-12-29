@@ -63,6 +63,8 @@ void processNode(
           node.getSafeAttribute('style'),
           onDetectLineheightCssVariable: onDetectLineheightCssVariable,
         );
+        spanAttributes.remove('align');
+        spanAttributes.remove('indent');
         if (addSpanAttrs) {
           newAttributes.remove('align');
           newAttributes.remove('direction');

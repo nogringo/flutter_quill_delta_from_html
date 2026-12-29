@@ -153,6 +153,46 @@ void main() {
       expect(delta, expectedDelta);
     });
 
+    test('Alignment and indentation are never set on inline text', () {
+      for (final style in ['text-align:center', 'padding-left:48px']) {
+        for (final html in [
+          '<span style="$style">A</span>',
+          '<strong style="$style">A</strong>',
+          '<p><span style="$style">A</span></p>',
+          '<h1><span style="$style">A</span></h1>',
+        ]) {
+          final attributes = HtmlToDelta().convert(html).first.attributes ?? {};
+          expect(attributes, isNot(contains('align')), reason: html);
+          expect(attributes, isNot(contains('indent')), reason: html);
+        }
+      }
+    });
+
+    test('Inline text keeps its other styles next to block styles', () {
+      const style = 'text-align:center;padding-left:48px;font-style:italic';
+      for (final html in [
+        '<span style="$style">A</span>',
+        '<u style="$style">A</u>',
+        '<p><span style="$style">A</span></p>',
+      ]) {
+        expect(
+          HtmlToDelta().convert(html).first.attributes,
+          {'italic': true, if (html.startsWith('<u')) 'underline': true},
+          reason: html,
+        );
+      }
+    });
+
+    test('Line keeps its own alignment and indentation around a span', () {
+      const html =
+          '<p style="text-align:right;padding-left:48px"><span style="text-align:center;padding-left:96px">A</span></p>';
+      final ops = HtmlToDelta().convert(html).toList();
+
+      expect(ops[0], Operation.insert('A'));
+      expect(ops[1].attributes, containsPair('align', 'right'));
+      expect(ops[1].attributes, contains('indent'));
+    });
+
     test('Paragraph with subscript and superscript', () {
       const html =
           '<p>This is a paragraph that contains <sub>subscript</sub> and <sup>superscript</sup></p>';
