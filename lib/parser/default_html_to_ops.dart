@@ -74,7 +74,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
     }
     if (blockAttributes.isNotEmpty) {
       blockAttributes.removeWhere((key, value) => value == null);
-      delta.insert('\n', blockAttributes);
+      return _formatLines(delta, blockAttributes);
     }
 
     return delta.toList();
@@ -192,12 +192,8 @@ class DefaultHtmlToOperations extends HtmlOperations {
         onDetectLineheightCssVariable: onDetectLineheightCssVariable,
       );
     }
-    // Ensure a newline is added at the end of the header with the correct attributes
-    if (blockAttributes.isNotEmpty) {
-      blockAttributes.removeWhere((key, value) => value == null);
-      delta.insert('\n', blockAttributes);
-    }
-    return delta.toList();
+    blockAttributes.removeWhere((key, value) => value == null);
+    return _formatLines(delta, blockAttributes);
   }
 
   @override
@@ -358,7 +354,32 @@ class DefaultHtmlToOperations extends HtmlOperations {
       );
     }
 
-    delta.insert('\n', blockAttributes);
+    return _formatLines(delta, blockAttributes);
+  }
+
+  /// Sets [attributes] on every line of [content], and ends the last one.
+  List<Operation> _formatLines(Delta content, Map<String, dynamic> attributes) {
+    final Delta delta = Delta();
+    for (final op in content.toList()) {
+      final Object? data = op.data;
+      if (data is! String) {
+        delta.insert(data, op.attributes);
+        continue;
+      }
+      // Only custom blocks give a format to a line break on its own
+      final bool isLineEnd = data.replaceAll('\n', '').isEmpty;
+      final lineAttributes = {...attributes, if (isLineEnd) ...?op.attributes};
+      final List<String> lines = data.split('\n');
+      for (int i = 0; i < lines.length; i++) {
+        if (i > 0) delta.insert('\n', lineAttributes);
+        delta.insert(lines[i], op.attributes);
+      }
+    }
+    // Like in browsers, a line break at the very end does not add a line
+    final Object? lastData = content.isEmpty ? null : content.last.data;
+    if (lastData is! String || !lastData.endsWith('\n')) {
+      delta.insert('\n', attributes);
+    }
 
     return delta.toList();
   }
