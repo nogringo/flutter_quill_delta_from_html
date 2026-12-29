@@ -246,6 +246,54 @@ void main() {
       expect(delta, expectedDelta);
     });
 
+    test('Checkbox in a child of an item keeps the text in the list', () {
+      const checkbox = '<input type="checkbox" checked>';
+      final expectedDelta = Delta()
+        ..insert('A')
+        ..insert('\n', {'list': 'checked'})
+        ..insert('B')
+        ..insert('\n', {'list': 'checked'})
+        ..insert('\n');
+
+      for (final html in [
+        '<ul><li><p>${checkbox}A</p></li><li><p>${checkbox}B</p></li></ul>',
+        '<ul><li><div>${checkbox}A</div></li><li><div>${checkbox}B</div></li></ul>',
+        '<ul><li><span>${checkbox}A</span></li><li><span>${checkbox}B</span></li></ul>',
+        '<ul><li><label>$checkbox</label>A</li><li><label>$checkbox</label>B</li></ul>',
+      ]) {
+        expect(HtmlToDelta().convert(html), expectedDelta, reason: html);
+      }
+    });
+
+    test('List nested after a checkbox in a paragraph is indented once', () {
+      const checkbox = '<input type="checkbox" checked>';
+      expect(
+        HtmlToDelta().convert(
+          '<ul><li><p>${checkbox}A</p><ul><li><p>${checkbox}B</p></li></ul></li></ul>',
+        ),
+        Delta()
+          ..insert('A')
+          ..insert('\n', {'list': 'checked'})
+          ..insert('B')
+          ..insert('\n', {'list': 'checked', 'indent': 1})
+          ..insert('\n'),
+      );
+    });
+
+    test('Checklist in a div of an item is on its own line', () {
+      expect(
+        HtmlToDelta().convert(
+          '<ul><li>A<div><ul><li><input type="checkbox" checked>B</li></ul></div></li></ul>',
+        ),
+        Delta()
+          ..insert('A')
+          ..insert('\n', {'list': 'checked'})
+          ..insert('B')
+          ..insert('\n', {'list': 'checked'})
+          ..insert('\n'),
+      );
+    });
+
     test('Checklist', () {
       const html =
           '<ul><li data-checked="true">First item</li><li data-checked="false">Second item</li></ul>';
