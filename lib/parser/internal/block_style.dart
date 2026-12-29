@@ -1,6 +1,7 @@
 import 'package:flutter_quill_delta_from_html/parser/extensions/node_ext.dart';
 import 'package:flutter_quill_delta_from_html/parser/html_utils.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/block_tags.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/quill_classes.dart';
 import 'package:flutter_quill_delta_from_html/parser/typedef/typedefs.dart';
 import 'package:html/dom.dart' as dom;
 
@@ -83,7 +84,7 @@ class BlockStyle {
       if (href != null) attributes['link'] = href;
     }
 
-    final String style = element.getSafeAttribute('style');
+    final String style = styleOf(element);
     // Some values have no attribute, like `font-weight: normal`, but still
     // replace the inherited one
     for (final declaration in style.split(';')) {

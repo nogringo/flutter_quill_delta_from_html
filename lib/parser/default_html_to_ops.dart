@@ -4,6 +4,7 @@ import 'package:flutter_quill_delta_from_html/parser/extensions/node_ext.dart';
 import 'package:flutter_quill_delta_from_html/parser/html_to_operation.dart';
 import 'package:flutter_quill_delta_from_html/parser/html_utils.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/block_style.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/quill_classes.dart';
 import 'package:flutter_quill_delta_from_html/parser/typedef/typedefs.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:flutter_quill_delta_from_html/parser/node_processor.dart';
@@ -73,21 +74,14 @@ class DefaultHtmlToOperations extends HtmlOperations {
   @override
   List<Operation> spanToOp(dom.Element element) {
     final Delta delta = Delta();
-    final attributes = element.attributes;
-    Map<String, dynamic> inlineAttributes = {};
-    // Process the style attribute
-    if (attributes.containsKey('style')) {
-      final String? style = attributes['style'];
-      final styleAttributes = parseStyleAttribute(
-        element.localName!,
-        style ?? '',
-        onDetectLineheightCssVariable: onDetectLineheightCssVariable,
-      );
-      styleAttributes.remove('align');
-      styleAttributes.remove('direction');
-      styleAttributes.remove('indent');
-      inlineAttributes.addAll(styleAttributes);
-    }
+    final Map<String, dynamic> inlineAttributes = parseStyleAttribute(
+      element.localName!,
+      styleOf(element),
+      onDetectLineheightCssVariable: onDetectLineheightCssVariable,
+    );
+    inlineAttributes.remove('align');
+    inlineAttributes.remove('direction');
+    inlineAttributes.remove('indent');
     final nodes = element.nodes;
     //this store into all nodes into a paragraph, and
     //ensure getting all attributes or tags into a paragraph
@@ -110,7 +104,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
     final Delta delta = Delta();
     final Map<String, dynamic> attributes = parseStyleAttribute(
       element.localName!,
-      element.getSafeAttribute('style'),
+      styleOf(element),
       onDetectLineheightCssVariable: onDetectLineheightCssVariable,
     );
     attributes.remove('align');

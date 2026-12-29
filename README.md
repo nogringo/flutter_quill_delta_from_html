@@ -50,6 +50,7 @@ This is a **Dart** package that converts **HTML** input into Quill **Delta** for
 
     <!--Code Blocks-->
         <pre>, <code>: Code blocks
+        <div class="ql-code-block-container">: Code blocks of Quill 2
 
     <!--Inline code-->
         <p>Run <code>ls</code></p>: Code inside a line of text
@@ -60,6 +61,10 @@ This is a **Dart** package that converts **HTML** input into Quill **Delta** for
         <p dir="rtl">: Paragraph direction 
         <p style="direction:rtl">: Paragraph style direction
         <div>, <center>, <li>, <blockquote>, <td>...: Same as a paragraph, the blocks inside inherit the style
+
+    <!--Classes of Quill-->
+        <p class="ql-align-center ql-direction-rtl ql-indent-1">: Same as the matching styles
+        <span class="ql-size-large ql-font-serif">: Same as the matching styles
 
     <!--Text attributes-->
         <p style="padding: 10px;line-height: 1.0px;font-size: 12px;font-family: Times New Roman;color:#ffffff">: Inline attributes

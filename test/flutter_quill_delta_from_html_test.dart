@@ -2707,6 +2707,133 @@ void main() {
       );
     });
   });
+
+  group('Classes of the HTML of Quill', () {
+    const code = {'code-block': true};
+
+    void expectDelta(String html, Delta expected, {HtmlToDelta? converter}) =>
+        expect(
+          (converter ?? HtmlToDelta()).convert(html),
+          expected..insert('\n'),
+          reason: html,
+        );
+
+    test('Set the format of the lines', () {
+      final cases = <String, Map<String, dynamic>>{
+        '<p class="ql-align-center">A</p>': {'align': 'center'},
+        '<p class="ql-align-right ql-direction-rtl">A</p>': {
+          'align': 'right',
+          'direction': 'rtl',
+        },
+        '<p class="ql-indent-1">A</p>': {'indent': 1},
+        '<p class="ql-indent-8">A</p>': {'indent': 5},
+        '<h2 class="ql-align-justify">A</h2>': {
+          'align': 'justify',
+          'header': 2,
+        },
+        '<blockquote class="ql-align-center">A</blockquote>': {
+          'align': 'center',
+          'blockquote': true,
+        },
+        '<ul><li class="ql-align-center">A</li></ul>': {
+          'align': 'center',
+          'list': 'bullet',
+        },
+      };
+
+      cases.forEach((html, format) {
+        expectDelta(
+          html,
+          Delta()
+            ..insert('A')
+            ..insert('\n', format),
+        );
+      });
+    });
+
+    test('Set the format of the text', () {
+      const formats = <String, Map<String, dynamic>>{
+        'ql-size-small': {'size': 'small'},
+        'ql-size-large': {'size': 'large'},
+        'ql-size-huge': {'size': 'huge'},
+        'ql-size-20px': {'size': '20'},
+        'ql-font-serif': {'font': 'serif'},
+        'ql-font-times-new-roman': {'font': 'times-new-roman'},
+        'ql-size-large ql-font-monospace': {
+          'size': 'large',
+          'font': 'monospace',
+        },
+      };
+      const tags = <String, Map<String, dynamic>>{
+        'span': {},
+        'strong': {'bold': true},
+        'a': {'link': 'u'},
+      };
+
+      formats.forEach((classes, format) {
+        tags.forEach((tag, tagFormat) {
+          final String html = '<$tag href="u" class="$classes">A</$tag>';
+          final expected = {...tagFormat, ...format};
+          expectDelta(html, Delta()..insert('A', expected));
+          expectDelta('<p>$html</p>', Delta()..insert('A', expected));
+        });
+      });
+    });
+
+    test('Do not replace the style attribute', () {
+      expectDelta(
+        '<p class="ql-align-center" style="text-align: right"><span class="ql-size-large" style="font-size: 20px; color: #ff0000">A</span></p>',
+        Delta()
+          ..insert('A', {'size': '20', 'color': '#ff0000'})
+          ..insert('\n', {'align': 'right'}),
+      );
+    });
+
+    test('Without a known format are ignored', () {
+      expectDelta(
+        '<p class="ql-align-other ql-direction-ltr ql-indent-0 ql-indent-x ql-align"><span class="ql-size-other my-ql-size-large ql-cursor">A</span></p>',
+        Delta()..insert('A'),
+      );
+    });
+
+    test('Are code blocks', () {
+      const blocks = [
+        '<div class="ql-code-block-container" spellcheck="false"><div class="ql-code-block">A</div><div class="ql-code-block"><br></div><div class="ql-code-block">  B</div></div>',
+        // With the syntax module
+        '<div class="ql-code-block-container" spellcheck="false"><select class="ql-ui" contenteditable="false"><option value="dart">Dart</option></select><div class="ql-code-block" data-language="dart"><span class="ql-token hljs-keyword">A</span></div><div class="ql-code-block" data-language="dart"><br></div><div class="ql-code-block" data-language="dart">  B</div></div>',
+        '<div class="ql-code-block">A</div><div class="ql-code-block"><br></div><div class="ql-code-block">  B</div>',
+        '<div class="ql-code-block-container">\n  <div class="ql-code-block">A</div>\n  <div class="ql-code-block"><br></div>\n  <div class="ql-code-block">  B</div>\n</div>',
+      ];
+
+      for (final html in blocks) {
+        final lines = Delta()
+          ..insert('A')
+          ..insert('\n\n', code)
+          ..insert('  B')
+          ..insert('\n', code);
+        expectDelta(html, lines);
+        expectDelta(
+          '<p>C</p>$html<p>D</p>',
+          Delta()
+            ..insert('C\nA')
+            ..insert('\n\n', code)
+            ..insert('  B')
+            ..insert('\n', code)
+            ..insert('D'),
+        );
+      }
+    });
+
+    test('Can be matched by a custom block', () {
+      expectDelta(
+        '<div class="ql-code-block-container"><div class="ql-code-block">A</div></div>',
+        Delta()..insert('B'),
+        converter: HtmlToDelta(
+          customBlocks: [_ClassBlock('ql-code-block-container', 'B')],
+        ),
+      );
+    });
+  });
 }
 
 class _ClassBlock extends CustomHtmlPart {
