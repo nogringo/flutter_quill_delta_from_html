@@ -1697,7 +1697,6 @@ void main() {
 
     test('Text next to a block is not separated twice', () {
       expectText('A<br><div>B</div>', 'A\nB\n');
-      expectText('<div>A</div><br>B', 'A\nB\n');
       expectText('<div>A<br></div>B', 'A\nB\n');
       expectText('A<div></div>B', 'A\nB\n');
       expectText('<div></div>A', 'A\n');
@@ -1711,6 +1710,37 @@ void main() {
           dparser.parse('A\n  <div>B</div>\n  C'),
         ),
         Delta()..insert('A\nB\nC\n'),
+      );
+    });
+
+    test('Each <br> after a block is a blank line', () {
+      expectText('<p>A</p><br><p>B</p>', 'A\n\nB\n');
+      expectText('<div>A</div><br><div>B</div>', 'A\n\nB\n');
+      expectText('<p>A</p><br><br><p>B</p>', 'A\n\n\nB\n');
+      expectText('<p>A</p><span><br></span><p>B</p>', 'A\n\nB\n');
+      expectText('<p>A</p><!-- comment --><br><p>B</p>', 'A\n\nB\n');
+      expectText('<p>A<br></p><br><p>B</p>', 'A\n\nB\n');
+      expectText('<div>A</div><br>B', 'A\n\nB\n');
+      expectText('<p>A</p><br>', 'A\n\n');
+
+      expect(
+        HtmlToDelta().convert('<h1>A</h1><br><p>B</p>'),
+        Delta()
+          ..insert('A')
+          ..insert('\n', {'header': 1})
+          ..insert('\nB\n'),
+      );
+    });
+
+    test('<br> added by browsers when copying a block is not a blank line', () {
+      const br = '<br class="Apple-interchange-newline">';
+
+      expectText('<p>A</p>$br', 'A\n');
+      expect(
+        HtmlToDelta().convert('<b><p>A</p></b>$br'),
+        Delta()
+          ..insert('A', {'bold': true})
+          ..insert('\n'),
       );
     });
 
