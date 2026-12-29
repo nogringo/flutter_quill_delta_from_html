@@ -322,16 +322,19 @@ class DefaultHtmlToOperations extends HtmlOperations {
       ignoreBlockAttributesInsertion = false;
       // force always the max level indentation to be five
       final int level = min(_quillIndentOf(item) ?? indentLevel, 5);
+      final String? ownType = _quillListType(item) ?? _checkState(item);
       final Map<String, dynamic> marker = {
-        'list': _quillListType(item) ?? _checkState(item) ?? listType,
+        'list': ownType ?? listType,
         if (level > 0) 'indent': level,
       };
       BlockStyle style = _styleOf(item);
 
-      bool hasCodeLine = false;
+      // Otherwise it is only a level that the list skips
+      bool isKeptIfEmpty = ownType != null;
+      bool hasOtherLine = false;
       void endLine() {
         if (ignoreBlockAttributesInsertion ||
-            hasCodeLine && _isAtLineStart(delta)) {
+            hasOtherLine && _isAtLineStart(delta)) {
           return _startNewLine(delta, _withoutIndent(style.line));
         }
         ignoreBlockAttributesInsertion = true;
@@ -343,7 +346,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
         final int end = data is String ? data.indexOf('\n') : -1;
         // The marker would split a code block
         final bool isCode = format?.containsKey('code-block') ?? false;
-        if (end != -1 && isCode) hasCodeLine = true;
+        if (end != -1 && isCode) hasOtherLine = true;
         if (end == -1 || isCode || ignoreBlockAttributesInsertion) {
           return delta.insert(data, format);
         }
@@ -374,11 +377,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
             if (!_isAtLineStart(delta)) endLine();
           }
           final bool isAtLineStart = _isAtLineStart(delta);
-          if (ignoreBlockAttributesInsertion &&
-              isAtLineStart &&
-              _onlySpaces.hasMatch(text)) {
-            continue;
-          }
+          if (isAtLineStart && _onlySpaces.hasMatch(text)) continue;
           // Line breaks of the HTML source before the text do not end its line
           final int start =
               isAtLineStart ? text.length - text.trimLeft().length : 0;
@@ -392,13 +391,17 @@ class DefaultHtmlToOperations extends HtmlOperations {
         } else if (node.nodeType == dom.Node.ELEMENT_NODE) {
           final element = node as dom.Element;
           List<Operation> ops = [];
+          final bool isNestedList =
+              const {'ul', 'ol', 'li'}.contains(element.localName);
           // `isList` is also true for any element that contains a checkbox
           final bool hasList = element.isList &&
-              (const {'ul', 'ol', 'li'}.contains(element.localName) ||
-                  element.querySelector('ul, ol, li') != null);
+              (isNestedList || element.querySelector('ul, ol, li') != null);
           // if found, a element list, into another list, then this is a nested and must insert first the block attributes
           // to separate the current element from the nested list elements
-          if (hasList) endLine();
+          if (hasList &&
+              (!isNestedList || isKeptIfEmpty || !_isAtLineStart(delta))) {
+            endLine();
+          }
           final bool isBlock = _hasItsOwnLine(element);
           final BlockStyle elementStyle =
               _styleOf(isBlock ? element : element.parent!);
@@ -414,8 +417,12 @@ class DefaultHtmlToOperations extends HtmlOperations {
             style = elementStyle;
           }
           for (final op in ops) {
-            insert(op.data, op.attributes);
+            isNestedList
+                ? delta.insert(op.data, op.attributes)
+                : insert(op.data, op.attributes);
           }
+          if (isNestedList && ops.isNotEmpty) hasOtherLine = true;
+          if (element.isParagraph) isKeptIfEmpty = true;
           if (isBlock) isAfterBlock = true;
         }
       }
