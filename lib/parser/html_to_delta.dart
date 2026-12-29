@@ -5,6 +5,8 @@ import 'package:flutter_quill_delta_from_html/parser/extensions/string_ext.dart'
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as dparser;
 
+final RegExp _notASpace = RegExp(r'[^ \t\r\f]');
+
 /// Default converter for html to Delta
 class HtmlToDelta {
   /// List of custom HTML parts to handle non-common HTML tags.
@@ -122,34 +124,7 @@ class HtmlToDelta {
     final List<dom.Node> nodesToProcess =
         $body?.nodes ?? $html?.nodes ?? $document.nodes;
 
-    for (int i = 0; i < nodesToProcess.length; i++) {
-      dom.Node node = nodesToProcess[i];
-      final dom.Node? nextNode = nodesToProcess.elementAtOrNull(i + 1);
-      final bool shouldInsertNewLine = _shouldInsertNewLineAfter(node);
-      final bool nextIsBlock = _isNextABlock(nextNode, shouldInsertNewLine);
-
-      final List<Operation> operations =
-          _customBlockToOperation(node, delta, nextIsBlock) ??
-              nodeToOperation(
-                node,
-                htmlToOp,
-                nextIsBlock,
-                transformTableAsEmbed,
-              );
-
-      if (operations.isNotEmpty) {
-        for (final op in operations) {
-          delta.insert(op.data, op.attributes);
-        }
-      } else if (nextIsBlock &&
-          delta.isNotEmpty &&
-          !_endsWithNewLine(delta.last)) {
-        delta.insert('\n');
-      }
-      if (shouldInsertNewLine) {
-        delta.insert('\n');
-      }
-    }
+    _insertNodes(nodesToProcess, delta, transformTableAsEmbed);
     //ensure insert a new line at the final to avoid any conflict with assertions
     if (delta.isNotEmpty) {
       final Operation lastOpdata = delta.last;
@@ -193,32 +168,7 @@ class HtmlToDelta {
     final List<dom.Node> nodesToProcess =
         $body?.nodes ?? $html?.nodes ?? $document.nodes;
 
-    for (int i = 0; i < nodesToProcess.length; i++) {
-      dom.Node node = nodesToProcess[i];
-      final dom.Node? nextNode = nodesToProcess.elementAtOrNull(i + 1);
-      final bool shouldInsertNewLine = _shouldInsertNewLineAfter(node);
-      final bool nextIsBlock = _isNextABlock(nextNode, shouldInsertNewLine);
-      final List<Operation> operations =
-          _customBlockToOperation(node, delta, nextIsBlock) ??
-              nodeToOperation(
-                node,
-                htmlToOp,
-                nextIsBlock,
-                transformTableAsEmbed,
-              );
-      if (operations.isNotEmpty) {
-        for (final op in operations) {
-          delta.insert(op.data, op.attributes);
-        }
-      } else if (nextIsBlock &&
-          delta.isNotEmpty &&
-          !_endsWithNewLine(delta.last)) {
-        delta.insert('\n');
-      }
-      if (shouldInsertNewLine) {
-        delta.insert('\n');
-      }
-    }
+    _insertNodes(nodesToProcess, delta, transformTableAsEmbed);
     if (delta.isEmpty) return delta;
     //ensure insert a new line at the final to avoid any conflict with assertions
     final Operation lastOpdata = delta.last;
@@ -230,6 +180,47 @@ class HtmlToDelta {
       delta.insert('\n');
     }
     return delta;
+  }
+
+  void _insertNodes(
+    List<dom.Node> nodes,
+    Delta delta,
+    bool transformTableAsEmbed,
+  ) {
+    bool isAfterBlock = false;
+    for (int i = 0; i < nodes.length; i++) {
+      final dom.Node node = nodes[i];
+      final dom.Node? nextNode = nodes.elementAtOrNull(i + 1);
+      final bool shouldInsertNewLine = _shouldInsertNewLineAfter(node);
+      final bool nextIsBlock = _isNextABlock(nextNode, shouldInsertNewLine);
+
+      final List<Operation>? customOperations =
+          _customBlockToOperation(node, delta, nextIsBlock);
+      final List<Operation> operations = customOperations ??
+          nodeToOperation(
+            node,
+            htmlToOp,
+            nextIsBlock,
+            transformTableAsEmbed,
+          );
+
+      final Object? start = _firstContentOf(operations);
+      // Images, videos and custom blocks stay on the line of the previous block
+      final bool startsWithText =
+          customOperations == null && start is String && start != '\n';
+      if (isAfterBlock && startsWithText) _endLine(delta);
+
+      for (final op in operations) {
+        delta.insert(op.data, op.attributes);
+      }
+      if (shouldInsertNewLine) {
+        delta.insert('\n');
+      }
+      if (nextIsBlock) _endLine(delta);
+
+      isAfterBlock =
+          _isNextABlock(node, false) || isAfterBlock && start == null;
+    }
   }
 
   /// Converts a single DOM node into Delta operations using [htmlToOp].
@@ -304,6 +295,29 @@ class HtmlToDelta {
   bool _endsWithNewLine(Operation operation) {
     final Object? data = operation.data;
     return data is String && data.endsWith('\n');
+  }
+
+  /// The first embed or character of [operations], spaces excluded.
+  Object? _firstContentOf(List<Operation> operations) {
+    for (final op in operations) {
+      final Object? data = op.data;
+      if (data is! String) return data;
+      final String? character = _notASpace.stringMatch(data);
+      if (character != null) return character;
+    }
+    return null;
+  }
+
+  /// Adds a line break to [delta], unless its last line is empty or blank.
+  void _endLine(Delta delta) {
+    for (int i = delta.length - 1; i >= 0; i--) {
+      final Object? data = delta[i].data;
+      if (data is! String || _notASpace.hasMatch(data.split('\n').last)) {
+        delta.insert('\n');
+        return;
+      }
+      if (data.contains('\n')) return;
+    }
   }
 
   /// Converts [node] with the first of the [customBlocks] that matches it.

@@ -566,6 +566,79 @@ void main() {
         converter: HtmlToDelta(blackNodesList: ['p']),
       );
     });
+
+    test('Text before a block is on its own line', () {
+      expectText('A<div>B</div>', 'A\nB\n');
+      expectText('A<p>B</p>', 'A\nB\n');
+      expectText('A&nbsp;B<div>C</div>D<div>E</div>', 'A\u00a0B\nC\nD\nE\n');
+
+      expect(
+        HtmlToDelta().convert('A<h1>B</h1>'),
+        Delta()
+          ..insert('A\nB')
+          ..insert('\n', {'header': 1})
+          ..insert('\n'),
+      );
+      expect(
+        HtmlToDelta().convert('A<ul><li>B</li></ul>'),
+        Delta()
+          ..insert('A\nB')
+          ..insert('\n', {'list': 'bullet'})
+          ..insert('\n'),
+      );
+    });
+
+    test('Text after a block is on its own line', () {
+      expectText('<div>A</div>B', 'A\nB\n');
+      expectText('<p>A</p>B', 'A\nB\n');
+      expectText('<p>A</p><span>B</span>C', 'A\nBC\n');
+      expectText('<p>A</p><!-- comment -->B', 'A\nB\n');
+
+      expect(
+        HtmlToDelta().convert('<div>A</div><b>B</b> C'),
+        Delta()
+          ..insert('A\n')
+          ..insert('B', {'bold': true})
+          ..insert(' C\n'),
+      );
+    });
+
+    test('Text next to a block is not separated twice', () {
+      expectText('A<br><div>B</div>', 'A\nB\n');
+      expectText('<div>A</div><br>B', 'A\nB\n');
+      expectText('<div>A<br></div>B', 'A\nB\n');
+      expectText('A<div></div>B', 'A\nB\n');
+      expectText('<div></div>A', 'A\n');
+      expectText(
+        'A<p>B</p>C',
+        'A\nB\nC\n',
+        converter: HtmlToDelta(shouldInsertANewLine: (name) => true),
+      );
+      expect(
+        HtmlToDelta().convertDocument(
+          dparser.parse('A\n  <div>B</div>\n  C'),
+        ),
+        Delta()..insert('A\n  B\n  C\n'),
+      );
+    });
+
+    test('isBlockValidator decides what is separated from the text', () {
+      expectText(
+        'A<p>B</p>C<div>D</div>E',
+        'A\nB\nCDE\n',
+        converter: HtmlToDelta(isBlockValidator: (name) => name == 'p'),
+      );
+    });
+
+    test('Image after a paragraph stays on its line', () {
+      expect(
+        HtmlToDelta().convert('<p>A</p><a href="x"><img src="i"></a>B'),
+        Delta()
+          ..insert('A')
+          ..insert({'image': 'i'})
+          ..insert('B\n'),
+      );
+    });
   });
 
   group('Custom blocks matching a supported tag', () {
@@ -617,6 +690,16 @@ void main() {
         expectDelta(
           '<p class="x">A</p><h1>B</h1>',
           expected,
+          customBlocks: [_ClassBlock('x', output)],
+        );
+      }
+    });
+
+    test('Text next to a custom block starts on its own line', () {
+      for (final output in ['[custom]', '[custom]\n']) {
+        expectDelta(
+          'A<p class="x">B</p>C',
+          Delta()..insert('A\n[custom]\nC\n'),
           customBlocks: [_ClassBlock('x', output)],
         );
       }
