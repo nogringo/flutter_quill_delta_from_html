@@ -430,9 +430,7 @@ void main() {
     final delta = converter.convert(html);
 
     final expectedDelta = Delta()
-      ..insert('Emil')
-      ..insert('Tobias')
-      ..insert('Linus')
+      ..insert('Emil\tTobias\tLinus')
       ..insert('\n');
 
     expect(delta, expectedDelta);
@@ -476,6 +474,131 @@ void main() {
       ..insert('\n');
 
     expect(delta, expectedDelta);
+  });
+
+  group('Tables', () {
+    void expectDelta(
+      String html,
+      Delta expected, {
+      bool transformTableAsEmbed = false,
+    }) {
+      final converter = HtmlToDelta();
+
+      expect(
+        converter.convert(html, transformTableAsEmbed: transformTableAsEmbed),
+        expected,
+        reason: html,
+      );
+      expect(
+        converter.convertDocument(
+          dparser.parse(html),
+          transformTableAsEmbed: transformTableAsEmbed,
+        ),
+        expected,
+        reason: 'convertDocument: $html',
+      );
+    }
+
+    void expectText(String html, String expected) =>
+        expectDelta(html, Delta()..insert(expected));
+
+    test('Each row is on its own line, with a tab between its cells', () {
+      expectText(
+        '<table><tr><td>A</td><td>B</td></tr><tr><td>C</td><td>D</td></tr></table>',
+        'A\tB\nC\tD\n',
+      );
+      expectText(
+        '<table><caption>T</caption><colgroup><col><col></colgroup>'
+            '<thead><tr><th>A</th><th>B</th></tr></thead>'
+            '<tbody><tr><td>C</td><td>D</td></tr></tbody>'
+            '<tfoot><tr><td>E</td><td>F</td></tr></tfoot></table>',
+        'T\nA\tB\nC\tD\nE\tF\n',
+      );
+    });
+
+    test('Whitespace of the source is not in the cells', () {
+      expectText(
+        '<table>\n  <tr>\n    <td>\n      A\n    </td>\n    <td>B</td>\n  </tr>\n'
+            '  <tr>\n    <td>C</td>\n    <td>D</td>\n  </tr>\n</table>',
+        'A\tB\nC\tD\n',
+      );
+    });
+
+    test('Table is separated from what is next to it', () {
+      const table = '<table><tr><td>B</td></tr></table>';
+
+      expectText('<p>A</p>$table<p>C</p>', 'A\nB\nC\n');
+      expectText('A${table}C', 'A\nB\nC\n');
+      expectText('$table$table', 'B\nB\n');
+      expectText('<p>A</p><p><br></p>$table', 'A\n\nB\n');
+    });
+
+    test('Empty cells keep their column, empty rows are skipped', () {
+      expectText(
+        '<table><tr><td></td><td>A</td><td><br></td></tr>'
+            '<tr><td></td><td><br></td><td></td></tr>'
+            '<tr><td>B</td><td></td><td>C</td></tr></table>',
+        '\tA\t\nB\t\tC\n',
+      );
+      expectText(
+        '<p>A</p><table><tr><td></td></tr></table><p>B</p>',
+        'A\nB\n',
+      );
+    });
+
+    test('Paragraph in a cell does not split the row', () {
+      expectText(
+        '<table><tr><th><p>A</p></th><th><p>B</p></th></tr>'
+            '<tr><td><p>C</p></td><td><p>D</p></td></tr></table>',
+        'A\tB\nC\tD\n',
+      );
+    });
+
+    test('Cells keep their inline formats and images', () {
+      expectDelta(
+        '<table><tr><td><b>A</b></td><td><img src="i.png"></td><td><a href="l">B</a></td></tr></table>',
+        Delta()
+          ..insert('A', {'bold': true})
+          ..insert('\t')
+          ..insert({'image': 'i.png'})
+          ..insert('\t')
+          ..insert('B', {'link': 'l'})
+          ..insert('\n'),
+      );
+    });
+
+    test('Row is aligned only if all its cells are aligned alike', () {
+      expectDelta(
+        '<table><tr><td align="center">A</td></tr>'
+        '<tr><td align="right">B</td><td align="right">C</td></tr>'
+        '<tr><td align="left">D</td><td align="right">E</td></tr>'
+        '<tr><td>F</td><td align="right">G</td></tr></table>',
+        Delta()
+          ..insert('A')
+          ..insert('\n', {'align': 'center'})
+          ..insert('B\tC')
+          ..insert('\n', {'align': 'right'})
+          ..insert('D\tE\nF\tG\n'),
+      );
+    });
+
+    test('Embed table is on its own line', () {
+      expectDelta(
+        '<p>A</p><table><tr><td>B</td></tr></table><p>C</p>',
+        Delta()
+          ..insert('A\n')
+          ..insert({
+            'table': {
+              'headers': <String, dynamic>{},
+              'rows': <String, dynamic>{
+                '0': ['B'],
+              },
+            },
+          })
+          ..insert('\nC\n'),
+        transformTableAsEmbed: true,
+      );
+    });
   });
 
   test('Paragraph with colors', () {

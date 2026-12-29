@@ -34,7 +34,8 @@ extension NodeExt on Element {
       isHeader ||
       isDivBlock ||
       isBlockquote ||
-      isCodeBlock;
+      isCodeBlock ||
+      isTable;
   bool get isInline =>
       isSpan ||
       isLink ||
