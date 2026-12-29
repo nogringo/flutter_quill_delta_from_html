@@ -45,84 +45,81 @@ void processNode(
     if (node.isCode) newAttributes['code'] = true;
 
     // Use custom block definitions if provided
-    if (customBlocks != null && customBlocks.isNotEmpty) {
-      for (var customBlock in customBlocks) {
-        if (customBlock.matches(node)) {
-          final operations =
-              customBlock.convert(node, currentAttributes: newAttributes);
-          operations.forEach((Operation op) {
-            delta.insert(op.data, op.attributes);
-          });
-          continue;
-        }
+    final CustomHtmlPart? customBlock =
+        customBlocks?.where((block) => block.matches(node)).firstOrNull;
+    if (customBlock != null) {
+      for (final Operation op
+          in customBlock.convert(node, currentAttributes: newAttributes)) {
+        delta.insert(op.data, op.attributes);
       }
-    } else {
-      // Handle the style of the tag, which wins over the inherited one
-      if (addSpanAttrs) {
-        if (node.isSpan) {
-          removeTheseAttributesFromSpan?.forEach(newAttributes.remove);
-        }
-        final styleAttributes = parseStyleAttribute(
-          node.localName!,
-          node.getSafeAttribute('style'),
-          onDetectLineheightCssVariable: onDetectLineheightCssVariable,
+      return;
+    }
+
+    // Handle the style of the tag, which wins over the inherited one
+    if (addSpanAttrs) {
+      if (node.isSpan) {
+        removeTheseAttributesFromSpan?.forEach(newAttributes.remove);
+      }
+      final styleAttributes = parseStyleAttribute(
+        node.localName!,
+        node.getSafeAttribute('style'),
+        onDetectLineheightCssVariable: onDetectLineheightCssVariable,
+      );
+      newAttributes.addAll(styleAttributes);
+      newAttributes.remove('align');
+      newAttributes.remove('direction');
+      newAttributes.remove('indent');
+    }
+
+    // Handle <img> tags
+    if (node.isImg) {
+      final String src = node.attributes['src'] ?? '';
+      final String styles = node.attributes['style'] ?? '';
+      final String align = node.attributes['align'] ?? '';
+      final attributes = parseImageStyleAttribute(styles, align);
+      if (src.isNotEmpty) {
+        delta.insert(
+          {'image': src},
+          styles.isEmpty
+              ? null
+              : {
+                  'style': attributes.entries
+                      .map((entry) => '${entry.key}:${entry.value}')
+                      .toList()
+                      .join(';'),
+                },
         );
-        newAttributes.addAll(styleAttributes);
-        newAttributes.remove('align');
-        newAttributes.remove('direction');
+      }
+    }
+
+    // Handle <video> tags
+    if (node.isVideo) {
+      final String? src = node.getAttribute('src');
+      final String? sourceSrc = node.nodes
+          .where((node) => node.nodeType == dom.Node.ELEMENT_NODE)
+          .firstOrNull
+          ?.attributes['src'];
+      if (src != null && src.isNotEmpty ||
+          sourceSrc != null && sourceSrc.isNotEmpty) {
+        delta.insert({'video': src ?? sourceSrc});
+      }
+    }
+
+    // Handle <a> tags (links)
+    if (node.isLink) {
+      final String? src = node.attributes['href'];
+      if (src != null) {
         newAttributes.remove('indent');
+        newAttributes['link'] = src;
       }
+    }
 
-      // Handle <img> tags
-      if (node.isImg) {
-        final String src = node.attributes['src'] ?? '';
-        final String styles = node.attributes['style'] ?? '';
-        final String align = node.attributes['align'] ?? '';
-        final attributes = parseImageStyleAttribute(styles, align);
-        if (src.isNotEmpty) {
-          delta.insert(
-            {'image': src},
-            styles.isEmpty
-                ? null
-                : {
-                    'style': attributes.entries
-                        .map((entry) => '${entry.key}:${entry.value}')
-                        .toList()
-                        .join(';'),
-                  },
-          );
-        }
-      }
-
-      // Handle <video> tags
-      if (node.isVideo) {
-        final String? src = node.getAttribute('src');
-        final String? sourceSrc = node.nodes
-            .where((node) => node.nodeType == dom.Node.ELEMENT_NODE)
-            .firstOrNull
-            ?.attributes['src'];
-        if (src != null && src.isNotEmpty ||
-            sourceSrc != null && sourceSrc.isNotEmpty) {
-          delta.insert({'video': src ?? sourceSrc});
-        }
-      }
-
-      // Handle <a> tags (links)
-      if (node.isLink) {
-        final String? src = node.attributes['href'];
-        if (src != null) {
-          newAttributes.remove('indent');
-          newAttributes['link'] = src;
-        }
-      }
-
-      // Handle <br> tags (line breaks)
-      if (node.isBreakLine) {
-        newAttributes.remove('align');
-        newAttributes.remove('direction');
-        newAttributes.remove('indent');
-        delta.insert('\n');
-      }
+    // Handle <br> tags (line breaks)
+    if (node.isBreakLine) {
+      newAttributes.remove('align');
+      newAttributes.remove('direction');
+      newAttributes.remove('indent');
+      delta.insert('\n');
     }
 
     if (node.hasHiddenText) return;
@@ -134,6 +131,7 @@ void processNode(
         newAttributes,
         delta,
         addSpanAttrs: addSpanAttrs,
+        customBlocks: customBlocks,
         onDetectLineheightCssVariable: onDetectLineheightCssVariable,
       );
     }

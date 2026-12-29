@@ -1935,6 +1935,156 @@ void main() {
       expectDelta('<p class="x">A</p>', Delta(), customBlocks: customBlocks);
     });
   });
+
+  group('Custom blocks inside another element', () {
+    void expectDelta(
+      String html,
+      Delta expected, {
+      List<CustomHtmlPart>? customBlocks,
+    }) {
+      final converter = HtmlToDelta(
+        customBlocks: customBlocks ?? [_TagBlock('mention')],
+      );
+      expect(converter.convert(html), expected, reason: html);
+    }
+
+    test('Are converted once in a line of text', () {
+      const content = 'Hi <mention>Bob</mention>!';
+
+      for (final html in [
+        '<p>$content</p>',
+        '<span>$content</span>',
+        '<div>$content</div>',
+        '<table><tr><td>$content</td></tr></table>',
+      ]) {
+        expectDelta(html, Delta()..insert('Hi @Bob!\n'));
+      }
+      expectDelta(
+        '<b>$content</b>',
+        Delta()
+          ..insert('Hi @Bob!', {'bold': true})
+          ..insert('\n'),
+      );
+      expectDelta(
+        '<a href="https://a.b">$content</a>',
+        Delta()
+          ..insert('Hi @Bob!', {'link': 'https://a.b'})
+          ..insert('\n'),
+      );
+    });
+
+    test('Are converted in a heading, a quote and a list item', () {
+      const content = 'Hi <mention>Bob</mention>!';
+
+      void expectLine(String html, Map<String, dynamic> attributes) {
+        expectDelta(
+          html,
+          Delta()
+            ..insert('Hi @Bob!')
+            ..insert('\n', attributes)
+            ..insert('\n'),
+        );
+      }
+
+      expectLine('<h1>$content</h1>', {'header': 1});
+      expectLine('<blockquote>$content</blockquote>', {'blockquote': true});
+      expectLine('<ul><li>$content</li></ul>', {'list': 'bullet'});
+      expectLine('<ol><li><p>$content</p></li></ol>', {'list': 'ordered'});
+    });
+
+    test('Get the format of the tags around them', () {
+      expectDelta(
+        '<p>Hi <b>my <i>dear <mention>Bob</mention></i></b>!</p>',
+        Delta()
+          ..insert('Hi ')
+          ..insert('my ', {'bold': true})
+          ..insert('dear @Bob', {'bold': true, 'italic': true})
+          ..insert('!\n'),
+      );
+    });
+
+    test('Do not prevent the conversion of the other tags', () {
+      expectDelta(
+        '<p><span style="color:#ff0000">a</span> <a href="https://a.b">b</a>'
+        '<br><img src="c.png"><mention>Bob</mention></p>',
+        Delta()
+          ..insert('a', {'color': '#ff0000'})
+          ..insert(' ')
+          ..insert('b', {'link': 'https://a.b'})
+          ..insert('\n')
+          ..insert({'image': 'c.png'})
+          ..insert('@Bob\n'),
+      );
+    });
+
+    test('Only the first matching custom block is used', () {
+      for (final tag in ['p', 'div']) {
+        expectDelta(
+          '<$tag>Hi <mention>Bob</mention>!</$tag>',
+          Delta()..insert('Hi @Bob!\n'),
+          customBlocks: [
+            _TagBlock('mention'),
+            _TagBlock('mention', convertText: (text) => '#$text'),
+          ],
+        );
+      }
+    });
+
+    test('Can remove an element', () {
+      for (final html in [
+        '<p>Hi<mention>Bob</mention>!</p>',
+        '<div>Hi<mention>Bob</mention>!</div>',
+        '<div><h1>Bob</h1>Hi!</div>',
+      ]) {
+        expectDelta(
+          html,
+          Delta()..insert('Hi!\n'),
+          customBlocks: [
+            _TagBlock('mention', convertText: (_) => ''),
+            _TagBlock('h1', convertText: (_) => ''),
+          ],
+        );
+      }
+    });
+
+    test('Are on their own line when they match a block of a div', () {
+      for (final tag in ['p', 'h1']) {
+        for (final lineEnd in ['', '\n']) {
+          expectDelta(
+            '<div><$tag>A</$tag>B</div>',
+            Delta()..insert('@A\nB\n'),
+            customBlocks: [
+              _TagBlock(tag, convertText: (text) => '@$text$lineEnd'),
+            ],
+          );
+        }
+      }
+    });
+
+    test('Are converted in a container of a list item, and between items', () {
+      final customBlocks = [_TagBlock('mention'), _TagBlock('section')];
+
+      expectDelta(
+        '<ul><li><div>Hi <mention>Bob</mention>!</div></li>'
+        '<li>Hi <section>Bob</section>!</li></ul>',
+        Delta()
+          ..insert('Hi @Bob!')
+          ..insert('\n', {'list': 'bullet'})
+          ..insert('Hi @Bob!')
+          ..insert('\n', {'list': 'bullet'})
+          ..insert('\n'),
+        customBlocks: customBlocks,
+      );
+      expectDelta(
+        '<ul><mention>Bob</mention><li>A</li></ul>',
+        Delta()
+          ..insert('@Bob\nA')
+          ..insert('\n', {'list': 'bullet'})
+          ..insert('\n'),
+        customBlocks: customBlocks,
+      );
+    });
+  });
 }
 
 class _ClassBlock extends CustomHtmlPart {
@@ -1967,4 +2117,25 @@ class _CustomLine extends CustomHtmlPart {
         Operation.insert(element.attributes['text']),
         Operation.insert('\n', {'custom': true}),
       ];
+}
+
+class _TagBlock extends CustomHtmlPart {
+  _TagBlock(this.tag, {this.convertText = _mention});
+
+  final String tag;
+  final String Function(String text) convertText;
+
+  static String _mention(String text) => '@$text';
+
+  @override
+  bool matches(dom.Element element) => element.localName == tag;
+
+  @override
+  List<Operation> convert(
+    dom.Element element, {
+    Map<String, dynamic>? currentAttributes,
+  }) {
+    final String text = convertText(element.text);
+    return [if (text.isNotEmpty) Operation.insert(text, currentAttributes)];
+  }
 }

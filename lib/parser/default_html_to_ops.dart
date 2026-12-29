@@ -1,4 +1,5 @@
 import 'package:dart_quill_delta/dart_quill_delta.dart';
+import 'package:flutter_quill_delta_from_html/parser/custom_html_part.dart';
 import 'package:flutter_quill_delta_from_html/parser/extensions/node_ext.dart';
 import 'package:flutter_quill_delta_from_html/parser/html_to_operation.dart';
 import 'package:flutter_quill_delta_from_html/parser/html_utils.dart';
@@ -146,6 +147,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
         attributes,
         delta,
         addSpanAttrs: true,
+        customBlocks: customBlocks,
         onDetectLineheightCssVariable: onDetectLineheightCssVariable,
       );
     }
@@ -204,6 +206,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
         attributes,
         delta,
         addSpanAttrs: true,
+        customBlocks: customBlocks,
         onDetectLineheightCssVariable: onDetectLineheightCssVariable,
       );
     }
@@ -228,12 +231,18 @@ class DefaultHtmlToOperations extends HtmlOperations {
     for (final node in element.nodes) {
       if (node.nodeType == dom.Node.TEXT_NODE) {
         delta.insert(node.text);
-      } else if (node.nodeType == dom.Node.ELEMENT_NODE) {
-        final ops = resolveCurrentElement(node as dom.Element);
+      } else if (node is dom.Element) {
+        final customOps = _customBlockToOp(node);
+        final ops = customOps ?? resolveCurrentElement(node);
         for (final op in ops) {
           delta.insert(op.data, op.attributes);
         }
-        if (node.isParagraph) {
+        final bool needsNewLine = customOps == null
+            ? node.isParagraph
+            : (node.isParagraph || node.isBlock) &&
+                customOps.isNotEmpty &&
+                !customOps.last.data.toString().endsWith('\n');
+        if (needsNewLine) {
           delta.insert('\n');
         }
       }
@@ -241,6 +250,15 @@ class DefaultHtmlToOperations extends HtmlOperations {
 
     return delta.toList();
   }
+
+  /// Converts [element] with the first of the [customBlocks] that matches it.
+  ///
+  /// Returns null if none of them does.
+  List<Operation>? _customBlockToOp(dom.Element element) =>
+      _customBlockFor(element)?.convert(element);
+
+  CustomHtmlPart? _customBlockFor(dom.Element element) =>
+      customBlocks?.where((block) => block.matches(element)).firstOrNull;
 
   /// Returns `checked` or `unchecked`, or `null` if [item] is not a task.
   String? _checkState(dom.Element item) {
@@ -354,7 +372,9 @@ class DefaultHtmlToOperations extends HtmlOperations {
             indent++;
             endLine();
           }
-          ops.addAll(resolveCurrentElement(element, indent));
+          ops.addAll(
+            _customBlockToOp(element) ?? resolveCurrentElement(element, indent),
+          );
           final bool isBlock = _hasItsOwnLine(element);
           if (ops.isNotEmpty) {
             if ((isAfterBlock || isBlock) && !_isAtLineStart(delta)) endLine();
@@ -377,7 +397,8 @@ class DefaultHtmlToOperations extends HtmlOperations {
   void _insertNonItem(dom.Node node, Delta delta, int indentLevel) {
     final List<Operation> ops = switch (node) {
       dom.Text() => [Operation.insert(node.text)],
-      dom.Element() => resolveCurrentElement(node, indentLevel + 1),
+      dom.Element() =>
+        _customBlockToOp(node) ?? resolveCurrentElement(node, indentLevel + 1),
       _ => [],
     };
     if (_isAtLineStart(delta) && ops.every(_isSpacing)) return;
@@ -393,7 +414,9 @@ class DefaultHtmlToOperations extends HtmlOperations {
   /// The nodes of [element], with the content of each container in its place.
   Iterable<dom.Node> _contentOf(dom.Element element) sync* {
     for (final node in element.nodes) {
-      if (node is dom.Element && (node.isDivBlock || node.isContainer)) {
+      if (node is dom.Element &&
+          (node.isDivBlock || node.isContainer) &&
+          _customBlockFor(node) == null) {
         yield* _contentOf(node);
       } else {
         yield node;
@@ -482,6 +505,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
         {},
         delta,
         addSpanAttrs: true,
+        customBlocks: customBlocks,
         onDetectLineheightCssVariable: onDetectLineheightCssVariable,
       );
     }
