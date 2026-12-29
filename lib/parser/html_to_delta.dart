@@ -1,7 +1,7 @@
 import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter_quill_delta_from_html/flutter_quill_delta_from_html.dart';
 import 'package:flutter_quill_delta_from_html/parser/default_html_to_ops.dart';
-import 'package:flutter_quill_delta_from_html/parser/extensions/string_ext.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/source_line_breaks.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as dparser;
 
@@ -104,17 +104,9 @@ class HtmlToDelta {
     String htmlText, {
     bool transformTableAsEmbed = false,
   }) {
-    final parsedText = htmlText
-        .split('\n')
-        .map(
-          (e) => e.trim(),
-        )
-        .join()
-        .removeAllNewLines;
     final Delta delta = Delta();
-    final dom.Document $document = dparser.parse(replaceNormalNewLinesToBr
-        ? parsedText.transformNewLinesToBrTag
-        : parsedText);
+    final dom.Document $document = dparser.parse(htmlText);
+    _collapseSourceLineBreaks($document);
     final dom.Element? $body = $document.body;
     final dom.Element? $html = $document.documentElement;
 
@@ -185,6 +177,9 @@ class HtmlToDelta {
     dom.Document $document, {
     bool transformTableAsEmbed = false,
   }) {
+    $document = $document.clone(true);
+    // Until #35 is fixed, they can be all that separates two nested blocks
+    _collapseSourceLineBreaks($document, keepAroundBlocks: true);
     final Delta delta = Delta();
     final dom.Element? $body = $document.body;
     final dom.Element? $html = $document.documentElement;
@@ -282,6 +277,20 @@ class HtmlToDelta {
     }
 
     return operations;
+  }
+
+  void _collapseSourceLineBreaks(
+    dom.Document document, {
+    bool keepAroundBlocks = false,
+  }) {
+    joinAttributeLines(document);
+    // A line break of the text is converted like a `<br>`
+    if (replaceNormalNewLinesToBr) return;
+    SourceLineBreaksCollapser(
+      customBlocks: customBlocks ?? [],
+      isBlock: (node) => _isNextABlock(node, false),
+      keepAroundBlocks: keepAroundBlocks,
+    ).collapse(document);
   }
 
   bool _shouldInsertNewLineAfter(dom.Node node) =>

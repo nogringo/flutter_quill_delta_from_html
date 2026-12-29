@@ -821,6 +821,161 @@ void main() {
     });
   });
 
+  group('Line breaks of the HTML source', () {
+    void expectDelta(String html, Delta expected, {HtmlToDelta? converter}) {
+      converter ??= HtmlToDelta();
+
+      expect(converter.convert(html), expected, reason: html);
+      expect(
+        converter.convertDocument(dparser.parse(html)),
+        expected,
+        reason: 'convertDocument: $html',
+      );
+    }
+
+    test('Are a space inside a line', () {
+      for (final html in [
+        '<p>Hello\nworld</p>',
+        '<p>Hello\r\nworld</p>',
+        '<p>Hello  \n\n\t world</p>',
+        '<p>Hello\n<!-- comment -->\nworld</p>',
+        '<div>Hello\nworld</div>',
+        'Hello\nworld',
+      ]) {
+        expectDelta(html, Delta()..insert('Hello world\n'));
+      }
+    });
+
+    test('Are a single space around inline tags', () {
+      final expected = Delta()
+        ..insert('Hello ')
+        ..insert('big', {'bold': true})
+        ..insert(' world\n');
+
+      for (final html in [
+        '<p>Hello\n<b>big</b>\nworld</p>',
+        '<p>Hello \n<b>\nbig</b>\n world</p>',
+        '<p>Hello <b>\n  big</b><span>\n</span>world</p>',
+      ]) {
+        expectDelta(html, expected);
+      }
+    });
+
+    test('Are a space around images and custom blocks', () {
+      expectDelta(
+        '<p>a\n<img src="x.png">\nb</p>',
+        Delta()
+          ..insert('a ')
+          ..insert({'image': 'x.png'})
+          ..insert(' b\n'),
+      );
+      expectDelta(
+        '<p>a\n<span class="x"></span>\nb</p>',
+        Delta()..insert('a @x b\n'),
+        converter: HtmlToDelta(customBlocks: [_ClassBlock('x', '@x')]),
+      );
+    });
+
+    test('Are ignored next to a <br> and between two blocks', () {
+      expectDelta('<p>a\n<br>\nb</p>', Delta()..insert('a\nb\n'));
+      expectDelta('<p>a</p>\n  <p>b</p>\n', Delta()..insert('a\nb\n'));
+      expectDelta('<p>a</p> <p>b</p>', Delta()..insert('a\nb\n'));
+    });
+
+    test('Are ignored at the edges of a block', () {
+      const html = '''
+<ul>
+  <li>
+    a
+    b
+    <ul>
+      <li><input type="checkbox">
+        c</li>
+    </ul>
+  </li>
+</ul>
+<h1>
+  d
+</h1>
+''';
+      final text =
+          HtmlToDelta().convert(html).toList().map((op) => op.data).join();
+
+      expect(text, 'a b\nc\nd\n\n');
+    });
+
+    test('Other spaces are kept', () {
+      expectDelta('<p>a  b </p>', Delta()..insert('a  b \n'));
+      expectDelta('<p>a&nbsp;\nb</p>', Delta()..insert('a\u00A0 b\n'));
+    });
+
+    test('Are the lines of a <pre>', () {
+      const codeBlock = {'code-block': true};
+      final expected = Delta()
+        ..insert('if x:')
+        ..insert('\n', codeBlock)
+        ..insert('  y')
+        ..insert('\n\n', codeBlock)
+        ..insert('z')
+        ..insert('\n', codeBlock)
+        ..insert('\n');
+
+      for (final html in [
+        '<pre>if x:\n  y\n\nz</pre>',
+        '<pre><code>if x:\n  y\n\nz\n</code></pre>',
+        '<pre>if x:<br>  y<br><br>z</pre>',
+      ]) {
+        expectDelta(html, expected);
+      }
+    });
+
+    test('Are removed from the attributes', () {
+      for (final replaceNormalNewLinesToBr in [false, true]) {
+        final converter = HtmlToDelta(
+          replaceNormalNewLinesToBr: replaceNormalNewLinesToBr,
+        );
+        expectDelta(
+          '<img src="data:image/png;base64,AA\n  BB">',
+          Delta()
+            ..insert({'image': 'data:image/png;base64,AABB'})
+            ..insert('\n'),
+          converter: converter,
+        );
+        expectDelta(
+          '<p style="font-family:A,\n B"><a href="https://x.y/\nz">a</a></p>',
+          Delta()
+            ..insert('a', {'font': 'A, B', 'link': 'https://x.y/z'})
+            ..insert('\n'),
+          converter: converter,
+        );
+      }
+    });
+
+    test('Are kept with replaceNormalNewLinesToBr', () {
+      expectDelta(
+        '<p>Hello\n<b>big</b>\n\nworld</p>',
+        Delta()
+          ..insert('Hello\n')
+          ..insert('big', {'bold': true})
+          ..insert('\n\nworld\n'),
+        converter: HtmlToDelta(replaceNormalNewLinesToBr: true),
+      );
+    });
+
+    test('convertDocument still separates nested blocks with them', () {
+      final document = dparser.parse(
+        '<div><div>a\nb</div>\n<div>c</div></div>',
+      );
+      final String html = document.outerHtml;
+
+      expect(
+        HtmlToDelta().convertDocument(document),
+        Delta()..insert('a b\nc\n'),
+      );
+      expect(document.outerHtml, html);
+    });
+  });
+
   group('Custom blocks matching a supported tag', () {
     void expectDelta(
       String html,
