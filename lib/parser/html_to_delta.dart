@@ -190,6 +190,7 @@ class HtmlToDelta {
     bool isAfterBlock = false;
     for (int i = 0; i < nodes.length; i++) {
       final dom.Node node = nodes[i];
+      if (isAfterBlock && _isInterchangeNewLine(node)) continue;
       final dom.Node? nextNode = nodes.elementAtOrNull(i + 1);
       final bool shouldInsertNewLine = _shouldInsertNewLineAfter(node);
       final bool nextIsBlock = _isNextABlock(nextNode, shouldInsertNewLine);
@@ -205,10 +206,12 @@ class HtmlToDelta {
           );
 
       final Object? start = _firstContentOf(operations);
-      // Images, videos and custom blocks stay on the line of the previous block
-      final bool startsWithText =
-          customOperations == null && start is String && start != '\n';
-      if (isAfterBlock && startsWithText) _endLine(delta);
+      // Images, videos and custom blocks stay on the line of the previous block,
+      // and a line break of the HTML source only ends it
+      final bool startsNewLine = customOperations == null &&
+          start is String &&
+          (start != '\n' || node is dom.Element);
+      if (isAfterBlock && startsNewLine) _endLine(delta);
 
       for (final op in operations) {
         delta.insert(op.data, op.attributes);
@@ -288,6 +291,10 @@ class HtmlToDelta {
     if (nextNode.isParagraph && shouldInsertNewLine) return false;
     return nextNode.isBlock;
   }
+
+  /// Browsers add this `<br>` to the HTML they copy, for the end of its last block.
+  bool _isInterchangeNewLine(dom.Node node) =>
+      node is dom.Element && node.className == 'Apple-interchange-newline';
 
   String _nameOf(dom.Node? node) =>
       node is dom.Element ? node.localName ?? 'no-localname' : 'text-node';
