@@ -224,6 +224,95 @@ void main() {
       expect(delta, expectedDelta);
     });
 
+    test('Item that only holds a nested list does not add a line', () {
+      final cases = <String, List<Map<String, dynamic>>>{
+        '<ul><li><ul><li>B</li></ul></li></ul>': [
+          {'insert': 'B'},
+          {
+            'insert': '\n',
+            'attributes': {'list': 'bullet', 'indent': 1}
+          },
+        ],
+        '<ul><li>A</li><li> <!-- --> <ul><li>B</li></ul> </li></ul>': [
+          {'insert': 'A'},
+          {
+            'insert': '\n',
+            'attributes': {'list': 'bullet'}
+          },
+          {'insert': 'B'},
+          {
+            'insert': '\n',
+            'attributes': {'list': 'bullet', 'indent': 1}
+          },
+        ],
+        '<ul><li><ol><li><ul><li>C</li></ul></li><li>B</li></ol></li></ul>': [
+          {'insert': 'C'},
+          {
+            'insert': '\n',
+            'attributes': {'list': 'bullet', 'indent': 2}
+          },
+          {'insert': 'B'},
+          {
+            'insert': '\n',
+            'attributes': {'list': 'ordered', 'indent': 1}
+          },
+        ],
+      };
+      cases.forEach((html, expected) {
+        expect(
+          HtmlToDelta().convert(html).toJson(),
+          [
+            ...expected,
+            {'insert': '\n'}
+          ],
+          reason: html,
+        );
+      });
+    });
+
+    test('Text after the nested list that starts an item is in the list', () {
+      final delta = HtmlToDelta()
+          .convert('<ol><li><ul><li>B</li></ul>A</li><li>C</li></ol>');
+      expect(delta.toJson(), [
+        {'insert': 'B'},
+        {
+          'insert': '\n',
+          'attributes': {'list': 'bullet', 'indent': 1}
+        },
+        {'insert': 'A'},
+        {
+          'insert': '\n',
+          'attributes': {'list': 'ordered'}
+        },
+        {'insert': 'C'},
+        {
+          'insert': '\n',
+          'attributes': {'list': 'ordered'}
+        },
+        {'insert': '\n'}
+      ]);
+    });
+
+    test('Empty item with a nested list is kept', () {
+      const nested = '<ul><li>B</li></ul>';
+      final cases = {
+        '<ul><li><p></p>$nested</li></ul>': 'bullet',
+        '<ul><li><input type="checkbox" checked>$nested</li></ul>': 'checked',
+        '<ul><li data-checked="false">$nested</li></ul>': 'unchecked',
+        '<ul><li><ul></ul></li></ul>': 'bullet',
+      };
+      cases.forEach((html, type) {
+        expect(
+          HtmlToDelta().convert(html).toJson().first,
+          {
+            'insert': '\n',
+            'attributes': {'list': type}
+          },
+          reason: html,
+        );
+      });
+    });
+
     test('Complex Nested list', () {
       const html =
           """<ul><li>List item one </li><li>List item two with subitems: <ul><li>Subitem 1</li><li>Subitem 2</li></ul></li><li>Final list item</li></ul>""";

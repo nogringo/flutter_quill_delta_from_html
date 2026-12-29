@@ -6,6 +6,9 @@ import 'package:flutter_quill_delta_from_html/parser/typedef/typedefs.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:flutter_quill_delta_from_html/parser/node_processor.dart';
 
+// Unlike `trim`, it keeps non-breaking spaces
+final RegExp _onlySpaces = RegExp(r'^[ \t\n\r\f]*$');
+
 /// Default implementation of `HtmlOperations` for converting common HTML to Delta operations.
 ///
 /// This class provides default implementations for converting common HTML elements
@@ -275,26 +278,43 @@ class DefaultHtmlToOperations extends HtmlOperations {
       // force always the max level indentation to be five
       if (indentLevel > 5) indentLevel = 5;
       if (indentLevel > 0) attributes['indent'] = indentLevel;
+      // An empty item with a nested list is only a level that the list skips,
+      // unless it is a task
+      bool isEmpty = !item.attributes.containsKey('data-checked');
+      bool hasNestedList = false;
       for (final node in item.nodes) {
         if (node.nodeType == dom.Node.TEXT_NODE) {
+          if (isEmpty && _onlySpaces.hasMatch(node.text!)) continue;
+          isEmpty = false;
           delta.insert(node.text);
         } else if (node.nodeType == dom.Node.ELEMENT_NODE) {
           final element = node as dom.Element;
           List<Operation> ops = [];
           // if found, a element list, into another list, then this is a nested and must insert first the block attributes
           // to separate the current element from the nested list elements
+          final bool isNestedList =
+              const {'ul', 'ol'}.contains(element.localName);
           if (element.isList) {
             indent++;
-            ignoreBlockAttributesInsertion = true;
-            delta.insert('\n', attributes);
+            if (!isNestedList || !isEmpty) {
+              ignoreBlockAttributesInsertion = true;
+              delta.insert('\n', attributes);
+            }
           }
           ops.addAll(resolveCurrentElement(element, indent));
+          if (isNestedList) {
+            hasNestedList = hasNestedList || ops.isNotEmpty;
+          } else if (ops.isNotEmpty ||
+              element.isParagraph ||
+              element.localName == 'input') {
+            isEmpty = false;
+          }
           for (final op in ops) {
             delta.insert(op.data, op.attributes);
           }
         }
       }
-      if (!ignoreBlockAttributesInsertion) {
+      if (!ignoreBlockAttributesInsertion && !(isEmpty && hasNestedList)) {
         delta.insert('\n', attributes);
       }
     }
