@@ -102,6 +102,20 @@ extension NodeExt on Element {
   bool get isTable =>
       ['table', 'tbody', 'thead', 'tfoot', 'tr', 'td'].contains(localName);
 
+  ///Ensure to detect html tags whose text is not shown, or is only a fallback
+  bool get hasHiddenText => _hiddenTextTags.contains(localName);
+
+  ///Ensure to detect html tags without a conversion of their own
+  bool get isUnsupported =>
+      !_supportedTags.contains(localName) && !hasHiddenText;
+
+  ///Ensure to detect unsupported html tags that are not part of a line of text
+  bool get isContainer =>
+      isUnsupported &&
+      (_containerTags.contains(localName) ||
+          querySelectorAll('*').any((element) =>
+              element.isBlock || _containerTags.contains(element.localName)));
+
   String getSafeAttribute(String attr) {
     return attributes[attr] ?? '';
   }
@@ -110,3 +124,83 @@ extension NodeExt on Element {
     return attributes[attr];
   }
 }
+
+const Set<String> _supportedTags = {
+  'a',
+  'b',
+  'blockquote',
+  'br',
+  'code',
+  'del',
+  'div',
+  'em',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'i',
+  'img',
+  'ins',
+  'li',
+  'ol',
+  'p',
+  'pre',
+  's',
+  'span',
+  'strong',
+  'sub',
+  'sup',
+  'table',
+  'tbody',
+  'td',
+  'tfoot',
+  'thead',
+  'tr',
+  'u',
+  'ul',
+  'video',
+};
+
+const Set<String> _containerTags = {
+  'address',
+  'article',
+  'aside',
+  'center',
+  'dd',
+  'details',
+  'dialog',
+  'dl',
+  'dt',
+  'fieldset',
+  'figcaption',
+  'figure',
+  'footer',
+  'form',
+  'header',
+  'hr',
+  'legend',
+  'main',
+  'nav',
+  'section',
+  'summary',
+};
+
+const Set<String> _hiddenTextTags = {
+  'audio',
+  'canvas',
+  'datalist',
+  'iframe',
+  'noembed',
+  'noframes',
+  'noscript',
+  'object',
+  'script',
+  'select',
+  'style',
+  'svg',
+  'template',
+  'title',
+  'video',
+};

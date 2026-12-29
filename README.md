@@ -33,6 +33,11 @@ This is a **Dart** package that converts **HTML** input into Quill **Delta** for
 
     <!--div-->
         <div>: HTML tag containers
+
+    <!--Any other tag-->
+        <section>, <article>, etc: Their content is converted like in a <div>
+        <small>, <mark>, etc: Their content is converted like in a <span>
+        <script>, <style>, etc: Ignored, since their text is not content
         
     <!--Table-->
         <table>: HTML tag for Tables (basic support) 

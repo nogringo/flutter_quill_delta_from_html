@@ -1172,6 +1172,106 @@ void main() {
     });
   });
 
+  group('Unsupported tags', () {
+    void expectText(String html, String text) {
+      expect(
+        HtmlToDelta().convert(html),
+        text.isEmpty ? Delta() : (Delta()..insert(text)),
+        reason: html,
+      );
+    }
+
+    test('Their content is kept', () {
+      expectText('<article>A</article>', 'A\n');
+      expectText('<unknown>A</unknown>', 'A\n');
+      expectText('<section><p>A</p><p>B</p></section>', 'A\nB\n');
+      expectText('<main><section><p>A</p></section><p>B</p></main>', 'A\nB\n');
+      expectText('<unknown><p>A</p><p>B</p></unknown>', 'A\nB\n');
+    });
+
+    test('Supported tags inside them are converted', () {
+      const html = '<article><h1>A</h1><p>B <b>C</b></p>'
+          '<figure><img src="i"></figure></article>';
+
+      final expectedDelta = Delta()
+        ..insert('A')
+        ..insert('\n', {'header': 1})
+        ..insert('B ')
+        ..insert('C', {'bold': true})
+        ..insert('\n')
+        ..insert({'image': 'i'})
+        ..insert('\n');
+
+      expect(HtmlToDelta().convert(html), expectedDelta);
+    });
+
+    test('Checklist inside them is kept', () {
+      expect(
+        HtmlToDelta().convert(
+          '<section><ul><li><input type="checkbox" checked>A</li></ul></section>',
+        ),
+        Delta()
+          ..insert('A')
+          ..insert('\n', {'list': 'checked'})
+          ..insert('\n'),
+      );
+    });
+
+    test('Containers are on their own line', () {
+      expectText('<p>A</p><section>B</section><p>C</p>', 'A\nB\nC\n');
+      expectText('<header>A</header><footer>B</footer>', 'A\nB\n');
+      expectText('<p>A</p><unknown><p>B</p></unknown><p>C</p>', 'A\nB\nC\n');
+    });
+
+    test('Containers without content do not add a line', () {
+      expectText('<p>A</p><section></section><p>B</p>', 'A\nB\n');
+      expectText('<p>A</p><hr><p>B</p>', 'A\nB\n');
+    });
+
+    test('Other tags stay in the line of text', () {
+      expectText('A <small>B</small> C', 'A B C\n');
+      expectText('<div>A <small>B</small> C</div>', 'A B C\n');
+
+      expect(
+        HtmlToDelta().convert('<mark style="color:#ff0000">A</mark> B'),
+        Delta()
+          ..insert('A', {'color': '#ff0000'})
+          ..insert(' B\n'),
+      );
+      expect(
+        HtmlToDelta().convert('<ul><li>A <label>B</label></li></ul>'),
+        Delta()
+          ..insert('A B')
+          ..insert('\n', {'list': 'bullet'})
+          ..insert('\n'),
+      );
+    });
+
+    test('Text that is not content is ignored', () {
+      for (final html in [
+        '<script>x</script>',
+        '<style>x</style>',
+        '<title>x</title>',
+        '<template>x</template>',
+        '<noscript><img src="x"></noscript>',
+        '<iframe src="x">x</iframe>',
+        '<svg><title>x</title></svg>',
+        '<select><option>x</option><option>y</option></select>',
+      ]) {
+        expectText('<div></div>$html', '');
+        expectText('<section>A$html</section>', 'A\n');
+        expectText('<unknown>A$html</unknown>', 'A\n');
+        expectText('<p>A$html</p>', 'A\n');
+      }
+      expect(
+        HtmlToDelta().convert('<p><video src="v">x</video></p>'),
+        Delta()
+          ..insert({'video': 'v'})
+          ..insert('\n'),
+      );
+    });
+  });
+
   group('Custom blocks matching a supported tag', () {
     void expectDelta(
       String html,
