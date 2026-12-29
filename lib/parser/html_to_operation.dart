@@ -50,9 +50,8 @@ abstract class HtmlOperations {
           element.localName!,
           element.attributes['style']!,
         );
-        if (styleAttributes.containsKey('align')) {
-          styleAttributes.remove('align');
-        }
+        styleAttributes.remove('align');
+        styleAttributes.remove('direction');
         attributes.addAll(styleAttributes);
       }
       for (final node in element.nodes) {

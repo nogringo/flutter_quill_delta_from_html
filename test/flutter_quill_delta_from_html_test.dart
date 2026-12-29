@@ -141,6 +141,54 @@ void main() {
       expect(delta, expectedDelta);
     });
 
+    test('Direction from inline styles', () {
+      for (final tag in ['p', 'h1']) {
+        final html = '<$tag style="direction:rtl; text-align:inherit">A</$tag>';
+        final delta = HtmlToDelta().convert(html);
+
+        expect(
+          delta.toList()[1],
+          Operation.insert('\n', {
+            'direction': 'rtl',
+            if (tag == 'h1') 'header': 1,
+          }),
+          reason: html,
+        );
+      }
+    });
+
+    test('Direction from inline styles keeps the alignment', () {
+      const html = '<p style="text-align:center;direction:rtl">A</p>';
+      final expectedDelta = Delta()
+        ..insert('A')
+        ..insert('\n', {'align': 'center', 'direction': 'rtl'})
+        ..insert('\n');
+
+      expect(HtmlToDelta().convert(html), expectedDelta);
+    });
+
+    test('Direction and alignment values unknown to Quill are ignored', () {
+      for (final style in [
+        'direction:ltr',
+        'direction:inherit',
+        'text-align:inherit',
+        'text-align:start',
+      ]) {
+        expect(parseStyleAttribute('p', style), isEmpty, reason: style);
+      }
+    });
+
+    test('Direction is never set on inline text', () {
+      for (final html in [
+        '<span style="direction:rtl">A</span>',
+        '<strong style="direction:rtl">A</strong>',
+        '<p><span style="direction:rtl">A</span></p>',
+      ]) {
+        final attributes = HtmlToDelta().convert(html).first.attributes ?? {};
+        expect(attributes, isNot(contains('direction')), reason: html);
+      }
+    });
+
     test('Paragraph with spanned red text', () {
       const html =
           '<p>This is a <span style="background-color:rgb(255,255,255)">red text</span></p>';

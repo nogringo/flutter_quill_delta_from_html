@@ -63,6 +63,7 @@ void processNode(
           node.getSafeAttribute('style'),
           onDetectLineheightCssVariable: onDetectLineheightCssVariable,
         );
+        spanAttributes.remove('direction');
         if (addSpanAttrs) {
           newAttributes.remove('align');
           newAttributes.remove('direction');
