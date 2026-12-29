@@ -42,6 +42,7 @@ void processNode(
     if (node.isStrike) newAttributes['strike'] = true;
     if (node.isSubscript) newAttributes['script'] = 'sub';
     if (node.isSuperscript) newAttributes['script'] = 'super';
+    if (node.isCode) newAttributes['code'] = true;
 
     // Use custom block definitions if provided
     if (customBlocks != null && customBlocks.isNotEmpty) {

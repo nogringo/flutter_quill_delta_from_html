@@ -394,6 +394,83 @@ void main() {
       expect(delta, expectedDelta);
     });
 
+    test('Inline code', () {
+      const html = '<p>run <code>ls</code> now</p>';
+
+      expect(
+        HtmlToDelta().convert(html),
+        Delta()
+          ..insert('run ')
+          ..insert('ls', {'code': true})
+          ..insert(' now\n'),
+      );
+    });
+
+    test('Inline code does not split the line of its container', () {
+      final line = Delta()
+        ..insert('run ')
+        ..insert('ls', {'code': true})
+        ..insert(' now');
+
+      for (final html in [
+        '<div>run <code>ls</code> now</div>',
+        '<span>run <code>ls</code> now</span>',
+        'run <code>ls</code> now',
+      ]) {
+        expect(
+          HtmlToDelta().convert(html),
+          Delta.from(line)..insert('\n'),
+          reason: html,
+        );
+      }
+      expect(
+        HtmlToDelta().convert('<ul><li>run <code>ls</code> now</li></ul>'),
+        Delta.from(line)
+          ..insert('\n', {'list': 'bullet'})
+          ..insert('\n'),
+      );
+    });
+
+    test('Inline code is combined with other formats', () {
+      const html =
+          '<p><code>a<strong>b</strong></code><a href="https://example.com"><code>c</code></a></p>';
+
+      expect(
+        HtmlToDelta().convert(html),
+        Delta()
+          ..insert('a', {'code': true})
+          ..insert('b', {'code': true, 'bold': true})
+          ..insert('c', {'code': true, 'link': 'https://example.com'})
+          ..insert('\n'),
+      );
+    });
+
+    test('Code without text around it is a code block', () {
+      expect(
+        HtmlToDelta().convert('<p>a</p><code>b</code><p>c</p>'),
+        Delta()
+          ..insert('a\nb')
+          ..insert('\n', {'code-block': true})
+          ..insert('c\n'),
+      );
+    });
+
+    test('Code inside a pre tag has no inline format', () {
+      for (final html in [
+        '<pre><code>a</code></pre>',
+        '<pre><span><code>a</code></span></pre>',
+        '<div>text<pre><code>a</code></pre></div>',
+      ]) {
+        final ops = HtmlToDelta().convert(html).toList();
+        expect(
+          ops.where((op) => op.attributes?.containsKey('code') ?? false),
+          isEmpty,
+          reason: html,
+        );
+        expect(ops, contains(Operation.insert('\n', {'code-block': true})));
+      }
+    });
+
     test('Blockquote', () {
       const html = '<blockquote>This is a blockquote</blockquote>';
       final converter = HtmlToDelta();

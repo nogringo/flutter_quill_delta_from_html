@@ -67,8 +67,32 @@ extension NodeExt on Element {
   ///Ensure to detect blockquote html tags
   bool get isBlockquote => localName == 'blockquote';
 
-  ///Ensure to detect pre,code html tags
-  bool get isCodeBlock => localName == 'pre' || localName == 'code';
+  ///Ensure to detect code html tags, except the ones inside a pre tag
+  bool get isCode => localName == 'code' && !_isInsidePre;
+
+  ///Ensure to detect pre html tags, and code html tags that are not in a line of text
+  bool get isCodeBlock =>
+      localName == 'pre' || localName == 'code' && !(isCode && _isInsideALine);
+
+  bool get _isInsidePre {
+    for (Element? e = parent; e != null; e = e.parent) {
+      if (e.localName == 'pre') return true;
+    }
+    return false;
+  }
+
+  bool get _isInsideALine {
+    final Node? container = parentNode;
+    if (container == null) return false;
+    if (container is Element &&
+        !container.isDivBlock &&
+        container.localName != 'body') {
+      return true;
+    }
+    return container.nodes.any((node) =>
+        node is Text && node.text.trim().isNotEmpty ||
+        node is Element && node.isInline && !node.isParagraph);
+  }
 
   ///Ensure to detect div html tags
   bool get isDivBlock => localName == 'div';
