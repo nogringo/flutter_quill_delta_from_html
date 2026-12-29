@@ -185,6 +185,66 @@ void main() {
       expect(delta, expectedDelta);
     });
 
+    test('Style of a tag inside a line is kept', () {
+      const style = 'style="color:#ff0000"';
+      const red = {'color': '#ff0000'};
+      const link = {'link': 'https://x.y'};
+      final cases = <String, Map<String, dynamic>>{
+        '<p><strong $style>A</strong></p>': {'bold': true, ...red},
+        '<h1><strong $style>A</strong></h1>': {'bold': true, ...red},
+        '<blockquote><em $style>A</em></blockquote>': {'italic': true, ...red},
+        '<blockquote><span $style>A</span></blockquote>': red,
+        '<p><a href="https://x.y" $style>A</a></p>': {...link, ...red},
+        '<a href="https://x.y" $style>A</a>': {...link, ...red},
+        '<a href="https://x.y"><span $style>A</span></a>': {...link, ...red},
+        '<strong><span $style>A</span></strong>': {'bold': true, ...red},
+        '<span><strong $style>A</strong></span>': {'bold': true, ...red},
+        '<ul><li><strong><u $style>A</u></strong></li></ul>': {
+          'bold': true,
+          'underline': true,
+          ...red,
+        },
+      };
+
+      cases.forEach((html, attributes) {
+        final operation = HtmlToDelta().convert(html).first;
+        expect(operation.data, 'A', reason: html);
+        expect(operation.attributes, attributes, reason: html);
+      });
+    });
+
+    test('Style of the innermost tag wins', () {
+      const outer = 'style="color:#ff0000;font-size:12px"';
+      const inner = 'style="color:#0000ff"';
+
+      for (final html in [
+        '<p $outer><span $inner>A</span></p>',
+        '<h1 $outer><span $inner>A</span></h1>',
+        '<p><span $outer><span $inner>A</span></span></p>',
+        '<span $outer><span $inner>A</span></span>',
+      ]) {
+        expect(
+          HtmlToDelta().convert(html).first.attributes,
+          {'color': '#0000ff', 'size': '12'},
+          reason: html,
+        );
+      }
+      expect(
+        HtmlToDelta()
+            .convert('<p><strong $outer><span $inner>A</span>B</strong>C</p>'),
+        Delta()
+          ..insert('A', {'bold': true, 'color': '#0000ff', 'size': '12'})
+          ..insert('B', {'bold': true, 'color': '#ff0000', 'size': '12'})
+          ..insert('C\n'),
+      );
+    });
+
+    test('Style is ignored inside a code block', () {
+      const html = '<pre><span style="color:#ff0000">A</span></pre>';
+
+      expect(HtmlToDelta().convert(html).first.attributes, isNull);
+    });
+
     test('Ordered list', () {
       const html = '<ol><li>First item</li><li>Second item</li></ol>';
       final converter = HtmlToDelta();
