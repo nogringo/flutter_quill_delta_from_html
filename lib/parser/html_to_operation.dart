@@ -1,6 +1,7 @@
 import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter_quill_delta_from_html/parser/extensions/node_ext.dart';
 import 'package:flutter_quill_delta_from_html/parser/html_utils.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/disabled_formats.dart';
 import 'package:flutter_quill_delta_from_html/parser/node_processor.dart';
 import 'package:html/dom.dart' as dom;
 
@@ -48,9 +49,11 @@ abstract class HtmlOperations {
       if (element.isSuperscript) attributes['script'] = 'super';
       if (isInlineCode) attributes['code'] = true;
       if (element.attributes.containsKey('style')) {
+        final String style = element.attributes['style']!;
+        removeDisabledFormats(attributes, style);
         final styleAttributes = parseStyleAttribute(
           element.localName!,
-          element.attributes['style']!,
+          style,
         );
         styleAttributes.remove('align');
         styleAttributes.remove('direction');

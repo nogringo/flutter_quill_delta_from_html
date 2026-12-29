@@ -362,6 +362,45 @@ void main() {
       );
     });
 
+    test('Style of a tag turns off bold and italic', () {
+      const normal = 'style="font-weight:normal;font-style:normal"';
+      const bold = {'bold': true};
+      const italic = {'italic': true};
+      final cases = <String, Map<String, dynamic>?>{
+        '<p><b $normal>A</b></p>': null,
+        '<p><i $normal>A</i></p>': null,
+        '<b $normal>A</b>': null,
+        '<i $normal>A</i>': null,
+        '<ul><li><b $normal>A</b></li></ul>': null,
+        '<b><span $normal>A</span></b>': null,
+        '<p style="font-weight:bold"><span $normal>A</span></p>': null,
+        '<b style="font-weight:400">A</b>': null,
+        '<b style="font-weight:lighter">A</b>': null,
+        '<b $normal><b>A</b></b>': bold,
+        '<b $normal><span style="font-weight:bold">A</span></b>': bold,
+        '<b style="font-weight:700">A</b>': bold,
+        '<b style="font-weight:inherit">A</b>': bold,
+        '<b style="font-weight:var(--weight)">A</b>': bold,
+        '<b style="font-style:normal">A</b>': bold,
+        '<i style="font-weight:normal">A</i>': italic,
+        '<i style="font-style:oblique">A</i>': italic,
+      };
+
+      cases.forEach((html, attributes) {
+        final operation = HtmlToDelta().convert(html).first;
+        expect(operation.data.toString().trim(), 'A', reason: html);
+        expect(operation.attributes, attributes, reason: html);
+      });
+      expect(
+        HtmlToDelta().convert('<p><b>A<span $normal>B</span>C</b></p>'),
+        Delta()
+          ..insert('A', bold)
+          ..insert('B')
+          ..insert('C', bold)
+          ..insert('\n'),
+      );
+    });
+
     test('Style is ignored inside a code block', () {
       const html = '<pre><span style="color:#ff0000">A</span></pre>';
 
