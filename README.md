@@ -65,6 +65,7 @@ This is a **Dart** package that converts **HTML** input into Quill **Delta** for
     <!--Classes of Quill-->
         <p class="ql-align-center ql-direction-rtl ql-indent-1">: Same as the matching styles
         <span class="ql-size-large ql-font-serif">: Same as the matching styles
+        <span class="ql-formula" data-value="e=mc^2">: Formulas
 
     <!--Text attributes-->
         <p style="padding: 10px;line-height: 1.0px;font-size: 12px;font-family: Times New Roman;color:#ffffff">: Inline attributes

@@ -78,6 +78,18 @@ void processNode(
       newAttributes.remove('indent');
     }
 
+    // Handle the formulas of Quill
+    final String? formula = formulaOf(node);
+    if (formula != null) {
+      if (formula.isNotEmpty) {
+        delta.insert(
+          {'formula': formula},
+          newAttributes.isEmpty ? null : newAttributes,
+        );
+      }
+      return;
+    }
+
     // Handle <img> tags
     if (node.isImg) {
       final String src = node.attributes['src'] ?? '';

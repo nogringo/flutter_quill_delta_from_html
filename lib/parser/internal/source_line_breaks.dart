@@ -1,6 +1,7 @@
 import 'package:flutter_quill_delta_from_html/parser/custom_html_part.dart';
 import 'package:flutter_quill_delta_from_html/parser/extensions/node_ext.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/block_tags.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/quill_classes.dart';
 import 'package:html/dom.dart' as dom;
 
 final RegExp _whitespace = RegExp(r'[ \t\n\r\f]+');
@@ -95,6 +96,8 @@ class SourceLineBreaksCollapser {
       _visitChildren(element);
       _endBlock();
       _position = _Position.afterContent;
+    } else if (formulaOf(element) != null) {
+      _continueLine();
     } else {
       _visitChildren(element);
     }

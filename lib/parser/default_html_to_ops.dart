@@ -82,7 +82,8 @@ class DefaultHtmlToOperations extends HtmlOperations {
     inlineAttributes.remove('align');
     inlineAttributes.remove('direction');
     inlineAttributes.remove('indent');
-    final nodes = element.nodes;
+    final List<dom.Node> nodes =
+        formulaOf(element) == null ? element.nodes : [element];
     //this store into all nodes into a paragraph, and
     //ensure getting all attributes or tags into a paragraph
     for (final node in nodes) {

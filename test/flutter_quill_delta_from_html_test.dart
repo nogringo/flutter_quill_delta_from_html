@@ -2834,6 +2834,108 @@ void main() {
       );
     });
   });
+
+  group('Formulas of Quill', () {
+    const formula = {'formula': 'e=mc^2'};
+    const katex =
+        '<span class="ql-formula" data-value="e=mc^2">\uFEFF<span contenteditable="false"><span class="katex"><math><semantics><mrow><mi>e</mi></mrow><annotation>e=mc^2</annotation></semantics></math></span></span>\uFEFF</span>';
+    // The one of `vsc_quill_delta_to_html`
+    const text = '<span class="ql-formula">e=mc^2</span>';
+
+    void expectDelta(String html, Delta expected, {HtmlToDelta? converter}) =>
+        expect(
+          (converter ?? HtmlToDelta()).convert(html),
+          expected..insert('\n'),
+          reason: html,
+        );
+
+    test('Are embeds in a line of text', () {
+      for (final html in [katex, text]) {
+        for (final line in [
+          '<p>a $html b</p>',
+          'a $html b',
+          '<p>a\n$html\nb</p>'
+        ]) {
+          expectDelta(
+            line,
+            Delta()
+              ..insert('a ')
+              ..insert(formula)
+              ..insert(' b'),
+          );
+        }
+        expectDelta(
+          '<ul><li>$html</li></ul>',
+          Delta()
+            ..insert(formula)
+            ..insert('\n', {'list': 'bullet'}),
+        );
+      }
+    });
+
+    test('Are on their own line next to a block', () {
+      for (final html in [
+        '<p>A</p>$katex<p>B</p>',
+        '<p>A</p>\n$katex\n<p>B</p>',
+        '<div><p>A</p>$katex<p>B</p></div>',
+      ]) {
+        expectDelta(
+          html,
+          Delta()
+            ..insert('A\n')
+            ..insert(formula)
+            ..insert('\nB'),
+        );
+      }
+    });
+
+    test('Keep the format of the text', () {
+      final cases = <String, Map<String, dynamic>>{
+        '<b>$katex</b>': {'bold': true},
+        '<a href="u">$katex</a>': {'link': 'u'},
+        '<span style="color: #ff0000">$katex</span>': {'color': '#ff0000'},
+        '<span class="ql-formula ql-size-large" style="color: #ff0000">e=mc^2</span>':
+            {'size': 'large', 'color': '#ff0000'},
+      };
+
+      cases.forEach((html, format) {
+        for (final line in [html, '<p>$html</p>']) {
+          expectDelta(line, Delta()..insert(formula, format));
+        }
+      });
+    });
+
+    test('Are kept as is', () {
+      const value = 'a < b & "c" \\\\\n  d';
+      final escaped = value.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
+
+      for (final html in [
+        '<span class="ql-formula" data-value="${escaped.replaceAll('"', '&quot;')}">x</span>',
+        '<span class="ql-formula">$escaped<!-- comment --></span>',
+        '<span class="ql-formula">${escaped.replaceAll('\n', '<br/>')}</span>',
+      ]) {
+        expectDelta('<p>$html</p>', Delta()..insert({'formula': value}));
+      }
+    });
+
+    test('Are ignored without a value', () {
+      expectDelta(
+        '<p>a<span class="ql-formula"></span><span class="ql-formula" data-value=""></span>b</p>',
+        Delta()..insert('ab'),
+      );
+    });
+
+    test('Can be matched by a custom block', () {
+      for (final html in [katex, '<p>$katex</p>']) {
+        expectDelta(
+          html,
+          Delta()..insert('B'),
+          converter:
+              HtmlToDelta(customBlocks: [_ClassBlock('ql-formula', 'B')]),
+        );
+      }
+    });
+  });
 }
 
 class _ClassBlock extends CustomHtmlPart {

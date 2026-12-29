@@ -200,8 +200,10 @@ class HtmlToDelta {
 
       final Object? start = _firstContentOf(operations);
       // Images, videos and custom blocks stay on the line of the previous block
-      final bool startsWithText =
-          customOperations == null && start is String && start != '\n';
+      final bool startsWithText = customOperations == null &&
+          (start is String
+              ? start != '\n'
+              : start is Map && start.containsKey('formula'));
       if (isAfterBlock && startsWithText) _endLine(delta);
 
       for (final op in operations) {
