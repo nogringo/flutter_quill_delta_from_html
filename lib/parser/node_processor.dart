@@ -11,7 +11,7 @@ import 'package:html/dom.dart' as dom;
 /// - [node]: The DOM node to process.
 /// - [attributes]: The current Delta attributes to apply.
 /// - [delta]: The Delta object to push operations into.
-/// - [addSpanAttrs]: Whether to add attributes from <span> tags.
+/// - [addSpanAttrs]: Whether to add attributes from the style of the tags.
 /// - [customBlocks]: Optional list of custom HTML block definitions.
 ///
 /// Example:
@@ -57,28 +57,20 @@ void processNode(
         }
       }
     } else {
-      // Handle <span> tags
-      if (node.isSpan) {
-        final spanAttributes = parseStyleAttribute(
+      // Handle the style of the tag, which wins over the inherited one
+      if (addSpanAttrs) {
+        if (node.isSpan) {
+          removeTheseAttributesFromSpan?.forEach(newAttributes.remove);
+        }
+        final styleAttributes = parseStyleAttribute(
           node.localName!,
           node.getSafeAttribute('style'),
           onDetectLineheightCssVariable: onDetectLineheightCssVariable,
         );
-        spanAttributes.remove('direction');
-        spanAttributes.remove('align');
-        spanAttributes.remove('indent');
-        if (addSpanAttrs) {
-          newAttributes.remove('align');
-          newAttributes.remove('direction');
-          newAttributes.remove('indent');
-          if (removeTheseAttributesFromSpan != null &&
-              removeTheseAttributesFromSpan.isNotEmpty) {
-            for (final attr in removeTheseAttributesFromSpan) {
-              newAttributes.remove(attr);
-            }
-          }
-          newAttributes = {...spanAttributes, ...newAttributes};
-        }
+        newAttributes.addAll(styleAttributes);
+        newAttributes.remove('align');
+        newAttributes.remove('direction');
+        newAttributes.remove('indent');
       }
 
       // Handle <img> tags

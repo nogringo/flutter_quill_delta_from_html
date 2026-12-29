@@ -58,7 +58,13 @@ abstract class HtmlOperations {
         attributes.addAll(styleAttributes);
       }
       for (final node in element.nodes) {
-        processNode(node, attributes, delta, customBlocks: customBlocks);
+        processNode(
+          node,
+          attributes,
+          delta,
+          addSpanAttrs: true,
+          customBlocks: customBlocks,
+        );
       }
       ops.addAll(delta.toList());
     }

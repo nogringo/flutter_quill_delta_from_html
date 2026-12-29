@@ -106,7 +106,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
         node,
         inlineAttributes,
         delta,
-        addSpanAttrs: false,
+        addSpanAttrs: true,
         customBlocks: customBlocks,
         onDetectLineheightCssVariable: onDetectLineheightCssVariable,
       );
@@ -118,7 +118,14 @@ class DefaultHtmlToOperations extends HtmlOperations {
   @override
   List<Operation> linkToOp(dom.Element element) {
     final Delta delta = Delta();
-    Map<String, dynamic> attributes = {};
+    final Map<String, dynamic> attributes = parseStyleAttribute(
+      element.localName!,
+      element.getSafeAttribute('style'),
+      onDetectLineheightCssVariable: onDetectLineheightCssVariable,
+    );
+    attributes.remove('align');
+    attributes.remove('direction');
+    attributes.remove('indent');
 
     if (element.attributes.containsKey('href')) {
       attributes['link'] = element.attributes['href'];
@@ -130,6 +137,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
         node,
         attributes,
         delta,
+        addSpanAttrs: true,
         onDetectLineheightCssVariable: onDetectLineheightCssVariable,
       );
     }
@@ -188,7 +196,6 @@ class DefaultHtmlToOperations extends HtmlOperations {
         attributes,
         delta,
         addSpanAttrs: true,
-        removeTheseAttributesFromSpan: ['size'],
         onDetectLineheightCssVariable: onDetectLineheightCssVariable,
       );
     }
@@ -354,6 +361,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
         node,
         {},
         delta,
+        addSpanAttrs: true,
         onDetectLineheightCssVariable: onDetectLineheightCssVariable,
       );
     }
