@@ -295,9 +295,22 @@ class DefaultHtmlToOperations extends HtmlOperations {
       // force always the max level indentation to be five
       if (indentLevel > 5) indentLevel = 5;
       if (indentLevel > 0) attributes['indent'] = indentLevel;
-      for (final node in item.nodes) {
+
+      void endLine() {
+        if (ignoreBlockAttributesInsertion) return _startNewLine(delta);
+        ignoreBlockAttributesInsertion = true;
+        delta.insert('\n', attributes);
+      }
+
+      bool isAfterParagraph = false;
+      for (final node in _contentOf(item)) {
         if (node.nodeType == dom.Node.TEXT_NODE) {
+          if (isAfterParagraph) {
+            if (node.text!.trim().isEmpty) continue;
+            if (!_isAtLineStart(delta)) endLine();
+          }
           delta.insert(node.text);
+          isAfterParagraph = false;
         } else if (node.nodeType == dom.Node.ELEMENT_NODE) {
           final element = node as dom.Element;
           List<Operation> ops = [];
@@ -309,18 +322,20 @@ class DefaultHtmlToOperations extends HtmlOperations {
           // to separate the current element from the nested list elements
           if (hasList) {
             indent++;
-            ignoreBlockAttributesInsertion = true;
-            delta.insert('\n', attributes);
+            endLine();
           }
           ops.addAll(resolveCurrentElement(element, indent));
+          if (ops.isNotEmpty) {
+            if (isAfterParagraph && !_isAtLineStart(delta)) endLine();
+            isAfterParagraph = false;
+          }
           for (final op in ops) {
             delta.insert(op.data, op.attributes);
           }
+          if (element.isParagraph) isAfterParagraph = true;
         }
       }
-      if (!ignoreBlockAttributesInsertion) {
-        delta.insert('\n', attributes);
-      }
+      endLine();
     }
     _startNewLine(delta);
 
@@ -342,6 +357,17 @@ class DefaultHtmlToOperations extends HtmlOperations {
       delta.insert(op.data, op.attributes);
     }
     if (isBlock) _startNewLine(delta);
+  }
+
+  /// The nodes of [element], with the content of each container in its place.
+  Iterable<dom.Node> _contentOf(dom.Element element) sync* {
+    for (final node in element.nodes) {
+      if (node is dom.Element && (node.isDivBlock || node.isContainer)) {
+        yield* _contentOf(node);
+      } else {
+        yield node;
+      }
+    }
   }
 
   void _startNewLine(Delta delta) {

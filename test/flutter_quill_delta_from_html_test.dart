@@ -350,6 +350,82 @@ void main() {
       expect(delta, expectedDelta);
     });
 
+    test('Content of a div in an item stays in the item', () {
+      final expectedDelta = Delta()
+        ..insert('A')
+        ..insert('\n', {'list': 'bullet'})
+        ..insert('B')
+        ..insert('\n', {'list': 'bullet'})
+        ..insert('\n');
+
+      for (final html in [
+        '<ul><li><div>A</div></li><li><div>B</div></li></ul>',
+        '<ul><li><div><p>A</p></div></li><li><div><p>B</p></div></li></ul>',
+        '<ul><li><div><div><p>A</p></div></div></li><li>B</li></ul>',
+        '<ul><li><section><p>A</p></section></li><li>B</li></ul>',
+        '<ul><li><div><p>A</p><p></p></div></li><li>B</li></ul>',
+      ]) {
+        expect(HtmlToDelta().convert(html), expectedDelta, reason: html);
+      }
+    });
+
+    test('List in a div of an item is nested', () {
+      final expectedDelta = Delta()
+        ..insert('A')
+        ..insert('\n', {'list': 'bullet'})
+        ..insert('B')
+        ..insert('\n', {'list': 'ordered', 'indent': 1})
+        ..insert('C')
+        ..insert('\n', {'list': 'bullet'})
+        ..insert('\n');
+
+      for (final html in [
+        '<ul><li>A<div><ol><li>B</li></ol></div></li><li>C</li></ul>',
+        '<ul><li><div>A<ol><li>B</li></ol></div></li><li>C</li></ul>',
+        '<ul><li><div><p>A</p><ol><li>B</li></ol></div></li><li>C</li></ul>',
+        '<ul><li><p>A</p><div><div><ol><li>B</li></ol></div></div></li><li>C</li></ul>',
+      ]) {
+        expect(HtmlToDelta().convert(html), expectedDelta, reason: html);
+      }
+    });
+
+    test('Only the first paragraph of an item is in the list', () {
+      final expectedDelta = Delta()
+        ..insert('A')
+        ..insert('\n', {'list': 'bullet'})
+        ..insert('B\nC')
+        ..insert('\n', {'list': 'bullet'})
+        ..insert('\n');
+
+      for (final html in [
+        '<ul><li><div><p>A</p><p>B</p></div></li><li>C</li></ul>',
+        '<ul><li><div><p>A</p></div><div><p>B</p></div></li><li>C</li></ul>',
+        '<ul><li><p>A</p><p>B</p></li><li>C</li></ul>',
+        '<ul><li><p>A</p> <p>B</p></li><li>C</li></ul>',
+        '<ul><li><p>A</p>B</li><li>C</li></ul>',
+        '<ul><li><div>A<p></p></div>B</li><li>C</li></ul>',
+      ]) {
+        expect(HtmlToDelta().convert(html), expectedDelta, reason: html);
+      }
+    });
+
+    test('Paragraphs around a list nested in an item are on their own line',
+        () {
+      expect(
+        HtmlToDelta().convert(
+          '<ul><li><div><p>A</p><p>B</p><ul><li>C</li></ul><p>D</p></div></li><li>E</li></ul>',
+        ),
+        Delta()
+          ..insert('A')
+          ..insert('\n', {'list': 'bullet'})
+          ..insert('B\nC')
+          ..insert('\n', {'list': 'bullet', 'indent': 1})
+          ..insert('D\nE')
+          ..insert('\n', {'list': 'bullet'})
+          ..insert('\n'),
+      );
+    });
+
     test('Nested list', () {
       const html =
           '<ol><li>First <strong>item</strong><ul><li>SubItem <a href="https://www.google.com">1</a><ol><li>Sub 1.5</li></ol></li><li>SubItem 2</li></ul></li><li>Second item</li></ol>';
@@ -500,7 +576,7 @@ void main() {
       );
     });
 
-    test('Checklist in a div of an item is on its own line', () {
+    test('Checklist in a div of an item is nested', () {
       expect(
         HtmlToDelta().convert(
           '<ul><li>A<div><ul><li><input type="checkbox" checked>B</li></ul></div></li></ul>',
@@ -509,7 +585,30 @@ void main() {
           ..insert('A')
           ..insert('\n', {'list': 'bullet'})
           ..insert('B')
+          ..insert('\n', {'list': 'checked', 'indent': 1})
+          ..insert('\n'),
+      );
+    });
+
+    test('Tiptap task list', () {
+      String task(bool isChecked, String content) =>
+          '<li data-checked="$isChecked" data-type="taskItem">'
+          '<label><input type="checkbox"${isChecked ? ' checked="checked"' : ''}><span></span></label>'
+          '<div>$content</div></li>';
+      String taskList(String tasks) => '<ul data-type="taskList">$tasks</ul>';
+
+      expect(
+        HtmlToDelta().convert(taskList(
+          task(true, '<p>A</p>${taskList(task(false, '<p>B</p>'))}') +
+              task(false, '<p>C</p>'),
+        )),
+        Delta()
+          ..insert('A')
           ..insert('\n', {'list': 'checked'})
+          ..insert('B')
+          ..insert('\n', {'list': 'unchecked', 'indent': 1})
+          ..insert('C')
+          ..insert('\n', {'list': 'unchecked'})
           ..insert('\n'),
       );
     });
