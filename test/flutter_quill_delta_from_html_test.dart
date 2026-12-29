@@ -260,6 +260,57 @@ void main() {
       });
     });
 
+    test('Items of the lists of Quill keep their type and level', () {
+      const ui = '<span class="ql-ui" contenteditable="false"></span>';
+      final cases = <String, List<Map<String, dynamic>>>{
+        '<ol><li data-list="ordered">${ui}A</li><li data-list="bullet" class="ql-indent-1">${ui}B</li><li data-list="checked">${ui}C</li></ol>':
+            [
+          {'list': 'ordered'},
+          {'list': 'bullet', 'indent': 1},
+          {'list': 'checked'},
+        ],
+        '<ul><li data-list="checked">A</li><li data-list="unchecked">B</li><li>C</li></ul>':
+            [
+          {'list': 'checked'},
+          {'list': 'unchecked'},
+          {'list': 'bullet'},
+        ],
+        '<ul><li>A</li><li class="ql-align-center ql-indent-2">B</li><li class="ql-indent-8">C</li></ul>':
+            [
+          {'list': 'bullet'},
+          {'list': 'bullet', 'indent': 2},
+          {'list': 'bullet', 'indent': 5},
+        ],
+        '<ul><li data-list="checked">A<ul><li data-list="unchecked">B</li><li class="ql-indent-3">C</li></ul></li></ul>':
+            [
+          {'list': 'checked'},
+          {'list': 'unchecked', 'indent': 1},
+          {'list': 'bullet', 'indent': 3},
+        ],
+        '<ol><li data-list="other">A</li><li data-list="" class="ql-indent-0">B</li><li class="ql-indent-10">C</li></ol>':
+            [
+          {'list': 'ordered'},
+          {'list': 'ordered'},
+          {'list': 'ordered'},
+        ],
+      };
+
+      cases.forEach((html, attributes) {
+        expect(
+          HtmlToDelta().convert(html),
+          Delta()
+            ..insert('A')
+            ..insert('\n', attributes[0])
+            ..insert('B')
+            ..insert('\n', attributes[1])
+            ..insert('C')
+            ..insert('\n', attributes[2])
+            ..insert('\n'),
+          reason: html,
+        );
+      });
+    });
+
     test('Checkbox of a nested list does not change the parent item', () {
       const checked = '<input type="checkbox" checked>';
       const unchecked = '<input type="checkbox">';
