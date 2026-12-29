@@ -266,11 +266,14 @@ class DefaultHtmlToOperations extends HtmlOperations {
           ? 'checked'
           : 'unchecked';
     }
-    return parseStyleAttribute(
-      item.localName!,
-      item.getSafeAttribute('data-checked'),
-    )['list'];
+    return _dataCheckedOf(item);
   }
+
+  /// The state in the `data-checked` of [element], which Quill 1 sets on the list.
+  String? _dataCheckedOf(dom.Element element) => parseStyleAttribute(
+        element.localName!,
+        element.getSafeAttribute('data-checked'),
+      )['list'];
 
   /// Finds the first checkbox in [element], ignoring the ones of nested lists.
   dom.Element? _findCheckbox(dom.Element element) {
@@ -311,7 +314,8 @@ class DefaultHtmlToOperations extends HtmlOperations {
     if (!const {'ul', 'ol', 'li'}.contains(tagName)) return [];
 
     final List<dom.Node> nodes = tagName == 'li' ? [element] : element.nodes;
-    final String listType = tagName == 'ol' ? 'ordered' : 'bullet';
+    final String listType =
+        _dataCheckedOf(element) ?? (tagName == 'ol' ? 'ordered' : 'bullet');
     bool ignoreBlockAttributesInsertion = false;
     for (final item in nodes) {
       if (item is! dom.Element || item.localName != 'li') {

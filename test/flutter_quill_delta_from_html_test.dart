@@ -793,6 +793,50 @@ void main() {
       });
     });
 
+    test('Items of the checklists of Quill 1 get the state of their list', () {
+      final cases = <String, List<Map<String, dynamic>>>{
+        '<ul data-checked="true"><li>A</li><li>B</li></ul><ul data-checked="false"><li class="ql-indent-1">C</li></ul>':
+            [
+          {'list': 'checked'},
+          {'list': 'checked'},
+          {'list': 'unchecked', 'indent': 1},
+        ],
+        '<ul data-checked="true"><li>A<ul><li>B</li></ul></li><li>C</li></ul>':
+            [
+          {'list': 'checked'},
+          {'list': 'bullet', 'indent': 1},
+          {'list': 'checked'},
+        ],
+        '<ul data-checked="true"><li data-checked="false">A</li><li><input type="checkbox">B</li><li data-list="bullet">C</li></ul>':
+            [
+          {'list': 'unchecked'},
+          {'list': 'unchecked'},
+          {'list': 'bullet'},
+        ],
+        '<ol data-checked="true"><li>A</li></ol><ol data-checked=""><li>B</li></ol><ul data-checked="other"><li>C</li></ul>':
+            [
+          {'list': 'checked'},
+          {'list': 'ordered'},
+          {'list': 'bullet'},
+        ],
+      };
+
+      cases.forEach((html, attributes) {
+        expect(
+          HtmlToDelta().convert(html),
+          Delta()
+            ..insert('A')
+            ..insert('\n', attributes[0])
+            ..insert('B')
+            ..insert('\n', attributes[1])
+            ..insert('C')
+            ..insert('\n', attributes[2])
+            ..insert('\n'),
+          reason: html,
+        );
+      });
+    });
+
     test('Checkbox of a nested list does not change the parent item', () {
       const checked = '<input type="checkbox" checked>';
       const unchecked = '<input type="checkbox">';
