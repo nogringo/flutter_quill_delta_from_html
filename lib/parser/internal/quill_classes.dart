@@ -1,0 +1,33 @@
+import 'package:html/dom.dart' as dom;
+
+final RegExp _formatClass =
+    RegExp(r'^ql-(align|direction|font|indent|size)-(.+)$');
+
+/// The sizes of the stylesheet of Quill.
+const Map<String, String> _sizes = {
+  'small': '0.75em',
+  'large': '1.5em',
+  'huge': '2.5em',
+};
+
+/// The `style` of [element], after the one of the classes that Quill gives it.
+String styleOf(dom.Element element) => [
+      for (final name in element.classes)
+        if (_formatClass.firstMatch(name) case final match?)
+          _declarationOf(match[1]!, match[2]!),
+      element.attributes['style'] ?? '',
+    ].join(';');
+
+String _declarationOf(String format, String value) => switch (format) {
+      'align' => 'text-align: $value',
+      'direction' => 'direction: $value',
+      'font' => 'font-family: $value',
+      'indent' => 'padding-left: ${3 * (int.tryParse(value) ?? 0)}em',
+      _ => 'font-size: ${_sizes[value] ?? value}',
+    };
+
+/// Whether [element] is a code block of Quill 2, or one of its lines.
+bool isQuillCodeBlock(dom.Element element) =>
+    element.localName == 'div' &&
+    (element.classes.contains('ql-code-block-container') ||
+        element.classes.contains('ql-code-block'));

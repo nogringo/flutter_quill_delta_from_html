@@ -1,4 +1,5 @@
 import 'package:flutter_quill_delta_from_html/parser/internal/block_tags.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/quill_classes.dart';
 import 'package:html/dom.dart';
 
 ///DOM Node extension to make more easy call certain operations or validations
@@ -72,13 +73,15 @@ extension NodeExt on Element {
   ///Ensure to detect code html tags, except the ones inside a pre tag
   bool get isCode => localName == 'code' && !_isInsidePre;
 
-  ///Ensure to detect pre html tags, and code html tags that are not in a line of text
+  ///Ensure to detect pre html tags, the code blocks of Quill, and code html tags that are not in a line of text
   bool get isCodeBlock =>
-      localName == 'pre' || localName == 'code' && !(isCode && _isInsideALine);
+      _isPreformatted || localName == 'code' && !(isCode && _isInsideALine);
+
+  bool get _isPreformatted => localName == 'pre' || isQuillCodeBlock(this);
 
   bool get _isInsidePre {
     for (Element? e = parent; e != null; e = e.parent) {
-      if (e.localName == 'pre') return true;
+      if (e._isPreformatted) return true;
     }
     return false;
   }
@@ -99,8 +102,8 @@ extension NodeExt on Element {
   bool get _isOtherInline =>
       isImg || isSuperscript || isUnsupported && !isContainer;
 
-  ///Ensure to detect div html tags
-  bool get isDivBlock => localName == 'div';
+  ///Ensure to detect div html tags, except the code blocks of Quill
+  bool get isDivBlock => localName == 'div' && !isQuillCodeBlock(this);
 
   ///Ensure to detect table html tags
   bool get isTable =>
