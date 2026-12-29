@@ -52,6 +52,7 @@ abstract class HtmlOperations {
         );
         styleAttributes.remove('align');
         styleAttributes.remove('direction');
+        styleAttributes.remove('indent');
         attributes.addAll(styleAttributes);
       }
       for (final node in element.nodes) {

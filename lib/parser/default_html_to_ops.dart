@@ -95,6 +95,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
       );
       styleAttributes.remove('align');
       styleAttributes.remove('direction');
+      styleAttributes.remove('indent');
       inlineAttributes.addAll(styleAttributes);
     }
     final nodes = element.nodes;
