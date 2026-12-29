@@ -306,7 +306,6 @@ class DefaultHtmlToOperations extends HtmlOperations {
       }
       _startNewLine(delta);
       ignoreBlockAttributesInsertion = false;
-      int indent = indentLevel;
       attributes['list'] = _checkState(item) ?? listType;
       // force always the max level indentation to be five
       if (indentLevel > 5) indentLevel = 5;
@@ -368,12 +367,10 @@ class DefaultHtmlToOperations extends HtmlOperations {
                   element.querySelector('ul, ol, li') != null);
           // if found, a element list, into another list, then this is a nested and must insert first the block attributes
           // to separate the current element from the nested list elements
-          if (hasList) {
-            indent++;
-            endLine();
-          }
+          if (hasList) endLine();
           ops.addAll(
-            _customBlockToOp(element) ?? resolveCurrentElement(element, indent),
+            _customBlockToOp(element) ??
+                resolveCurrentElement(element, indentLevel + 1),
           );
           final bool isBlock = _hasItsOwnLine(element);
           if (ops.isNotEmpty) {

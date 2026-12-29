@@ -566,6 +566,50 @@ void main() {
       );
     });
 
+    test('Lists nested in the same item have the same level', () {
+      final nested = {'list': 'bullet', 'indent': 1};
+      final expectedDelta = Delta()
+        ..insert('A')
+        ..insert('\n', {'list': 'bullet'})
+        ..insert('B')
+        ..insert('\n', nested)
+        ..insert('C')
+        ..insert('\n', nested)
+        ..insert('D')
+        ..insert('\n', nested)
+        ..insert('E')
+        ..insert('\n', {'list': 'bullet'})
+        ..insert('\n');
+
+      for (final html in [
+        '<ul><li>A<ul><li>B</li><li>C</li><li>D</li></ul></li><li>E</li></ul>',
+        '<ul><li>A<ul><li>B</li></ul><ul><li>C</li></ul><ul><li>D</li></ul></li><li>E</li></ul>',
+        '<ul><li>A<div><ul><li>B</li></ul></div><ul><li>C</li><li>D</li></ul></li><li>E</li></ul>',
+      ]) {
+        expect(HtmlToDelta().convert(html), expectedDelta, reason: html);
+      }
+    });
+
+    test('Second list nested in an item keeps its type and its own levels', () {
+      expect(
+        HtmlToDelta().convert(
+          '<ul><li>A<ul><li>B</li></ul>C<ol><li>D<ul><li>E</li></ul><ul><li>F</li></ul></li></ol></li></ul>',
+        ),
+        Delta()
+          ..insert('A')
+          ..insert('\n', {'list': 'bullet'})
+          ..insert('B')
+          ..insert('\n', {'list': 'bullet', 'indent': 1})
+          ..insert('C\nD')
+          ..insert('\n', {'list': 'ordered', 'indent': 1})
+          ..insert('E')
+          ..insert('\n', {'list': 'bullet', 'indent': 2})
+          ..insert('F')
+          ..insert('\n', {'list': 'bullet', 'indent': 2})
+          ..insert('\n'),
+      );
+    });
+
     test('Nested list', () {
       const html =
           '<ol><li>First <strong>item</strong><ul><li>SubItem <a href="https://www.google.com">1</a><ol><li>Sub 1.5</li></ol></li><li>SubItem 2</li></ul></li><li>Second item</li></ol>';
