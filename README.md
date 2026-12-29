@@ -59,6 +59,7 @@ This is a **Dart** package that converts **HTML** input into Quill **Delta** for
         <p align="left|center|right|justify">: Paragraph alignment
         <p dir="rtl">: Paragraph direction 
         <p style="direction:rtl">: Paragraph style direction
+        <div>, <center>, <li>, <blockquote>, <td>...: Same as a paragraph, the blocks inside inherit the style
 
     <!--Text attributes-->
         <p style="padding: 10px;line-height: 1.0px;font-size: 12px;font-family: Times New Roman;color:#ffffff">: Inline attributes

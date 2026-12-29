@@ -2162,6 +2162,188 @@ void main() {
       );
     });
   });
+
+  group('Style of the elements that contain text or blocks (#20)', () {
+    void expectDelta(String html, Delta expected) =>
+        expect(HtmlToDelta().convert(html), expected, reason: html);
+
+    test('Is set on the lines of the element', () {
+      for (final (html, marker) in [
+        ('<div style="text-align:center">A</div>', <String, dynamic>{}),
+        ('<div align="center">A</div>', <String, dynamic>{}),
+        ('<center>A</center>', <String, dynamic>{}),
+        ('<section style="text-align:center">A</section>', <String, dynamic>{}),
+        ('<ul><li style="text-align:center">A</li></ul>', {'list': 'bullet'}),
+        ('<ul style="text-align:center"><li>A</li></ul>', {'list': 'bullet'}),
+        (
+          '<ul><li><div style="text-align:center">A</div></li></ul>',
+          {'list': 'bullet'}
+        ),
+        (
+          '<blockquote style="text-align:center">A</blockquote>',
+          {'blockquote': true}
+        ),
+      ]) {
+        expectDelta(
+          html,
+          Delta()
+            ..insert('A')
+            ..insert('\n', {'align': 'center', ...marker})
+            ..insert('\n'),
+        );
+      }
+    });
+
+    test('Is set on the text of the element', () {
+      expectDelta(
+        '<div style="color:#ff0000;font-size:14px">A <b>B</b><br>C</div>',
+        Delta()
+          ..insert('A ', {'color': '#ff0000', 'size': '14'})
+          ..insert('B', {'color': '#ff0000', 'size': '14', 'bold': true})
+          ..insert('\n')
+          ..insert('C', {'color': '#ff0000', 'size': '14'})
+          ..insert('\n'),
+      );
+    });
+
+    test('Is inherited by the blocks inside', () {
+      const center = {'align': 'center'};
+      expectDelta(
+        '<div style="text-align:center">A<p>B</p><h1>C</h1>'
+        '<ul><li>D<ul><li>E</li></ul></li></ul><br>F</div>',
+        Delta()
+          ..insert('A')
+          ..insert('\n', center)
+          ..insert('B')
+          ..insert('\n', center)
+          ..insert('C')
+          ..insert('\n', {...center, 'header': 1})
+          ..insert('D')
+          ..insert('\n', {...center, 'list': 'bullet'})
+          ..insert('E')
+          ..insert('\n', {...center, 'list': 'bullet', 'indent': 1})
+          ..insert('\n', center)
+          ..insert('F')
+          ..insert('\n', center)
+          ..insert('\n'),
+      );
+    });
+
+    test('Can be replaced by the blocks inside', () {
+      expectDelta(
+        '<div dir="rtl" style="font-weight:bold;text-align:center">'
+        '<p dir="ltr" style="font-weight:normal;text-align:left">A</p>'
+        '<p style="text-align:inherit">B</p></div>',
+        Delta()
+          ..insert('A')
+          ..insert('\n', {'align': 'left'})
+          ..insert('B', {'bold': true})
+          ..insert('\n', {'align': 'center', 'direction': 'rtl'})
+          ..insert('\n'),
+      );
+    });
+
+    test('Does not pass the background and the padding to the blocks inside',
+        () {
+      expectDelta(
+        '<div style="background-color:#ffff00;padding-left:48px">A<p>B</p></div>',
+        Delta()
+          ..insert('A', {'background': '#ffff00'})
+          ..insert('\n', {'indent': 1})
+          ..insert('B\n'),
+      );
+    });
+
+    test('Does not change the level of a list item', () {
+      expectDelta(
+        '<ul style="padding-left:48px"><li style="padding-left:48px">A</li></ul>',
+        Delta()
+          ..insert('A')
+          ..insert('\n', {'list': 'bullet'})
+          ..insert('\n'),
+      );
+    });
+
+    test('Keeps the size of headings and the color of links', () {
+      expectDelta(
+        '<div style="color:#ff0000;font-size:14px"><h1>A</h1>'
+        '<p><a href="b">B</a> <a href="c" style="color:#0000ff">C</a></p></div>',
+        Delta()
+          ..insert('A', {'color': '#ff0000'})
+          ..insert('\n', {'header': 1})
+          ..insert('B', {'size': '14', 'link': 'b'})
+          ..insert(' ', {'color': '#ff0000', 'size': '14'})
+          ..insert('C', {'size': '14', 'color': '#0000ff', 'link': 'c'})
+          ..insert('\n'),
+      );
+    });
+
+    test('Is not set on code blocks', () {
+      expectDelta(
+        '<div style="text-align:center;color:#ff0000"><pre>A</pre></div>',
+        Delta()
+          ..insert('A')
+          ..insert('\n', {'code-block': true})
+          ..insert('\n'),
+      );
+    });
+
+    test('Applies to the cells of a table, unless it moves the table', () {
+      expectDelta(
+        '<div style="text-align:center"><table><tr><td>A</td><td>B</td></tr></table></div>',
+        Delta()
+          ..insert('A\tB')
+          ..insert('\n', {'align': 'center'})
+          ..insert('\n'),
+      );
+      expectDelta(
+        '<table align="center"><tr><td>A</td><td>B</td></tr></table>',
+        Delta()..insert('A\tB\n'),
+      );
+    });
+
+    test('Does not add cells to an embedded table', () {
+      final delta = HtmlToDelta().convert(
+        '<table style="line-height:1.5"><tr><td>A</td><td align="center">B</td></tr></table>',
+        transformTableAsEmbed: true,
+      );
+
+      expect(delta.first.data, {
+        'table': {
+          'headers': <String, dynamic>{},
+          'rows': {
+            '0': ['A', 'B'],
+          },
+        },
+      });
+    });
+
+    test('Source indentation and empty paragraphs do not add lines', () {
+      const center = {'align': 'center'};
+      expectDelta(
+        '<div style="text-align:center">\n  <p>A</p>\n  <p><br></p>\n  <p>B</p>\n</div>',
+        Delta()
+          ..insert('A')
+          ..insert('\n\n', center)
+          ..insert('B')
+          ..insert('\n', center)
+          ..insert('\n'),
+      );
+      expectDelta(
+        '<div><p>A</p><p><br></p><p>B</p></div>',
+        Delta()..insert('A\n\nB\n'),
+      );
+    });
+
+    test('Is passed to the custom blocks', () {
+      final converter = HtmlToDelta(customBlocks: [PullquoteBlock()]);
+      final delta = converter.convert(
+        '<div style="color:#ff0000"><pullquote data-author="J">A</pullquote></div>',
+      );
+
+      expect(delta.first.attributes, containsPair('color', '#ff0000'));
+    });
+  });
 }
 
 class _ClassBlock extends CustomHtmlPart {
