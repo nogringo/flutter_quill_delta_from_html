@@ -275,9 +275,22 @@ class DefaultHtmlToOperations extends HtmlOperations {
       // force always the max level indentation to be five
       if (indentLevel > 5) indentLevel = 5;
       if (indentLevel > 0) attributes['indent'] = indentLevel;
-      for (final node in item.nodes) {
+
+      void endLine() {
+        if (ignoreBlockAttributesInsertion) return _startNewLine(delta);
+        ignoreBlockAttributesInsertion = true;
+        delta.insert('\n', attributes);
+      }
+
+      bool isAfterParagraph = false;
+      for (final node in _contentOf(item)) {
         if (node.nodeType == dom.Node.TEXT_NODE) {
+          if (isAfterParagraph) {
+            if (node.text!.trim().isEmpty) continue;
+            if (!_isAtLineStart(delta)) endLine();
+          }
           delta.insert(node.text);
+          isAfterParagraph = false;
         } else if (node.nodeType == dom.Node.ELEMENT_NODE) {
           final element = node as dom.Element;
           List<Operation> ops = [];
@@ -285,21 +298,49 @@ class DefaultHtmlToOperations extends HtmlOperations {
           // to separate the current element from the nested list elements
           if (element.isList) {
             indent++;
-            ignoreBlockAttributesInsertion = true;
-            delta.insert('\n', attributes);
+            endLine();
           }
           ops.addAll(resolveCurrentElement(element, indent));
+          if (ops.isNotEmpty) {
+            if (isAfterParagraph && !_isAtLineStart(delta)) endLine();
+            isAfterParagraph = false;
+          }
           for (final op in ops) {
             delta.insert(op.data, op.attributes);
           }
+          if (element.isParagraph) isAfterParagraph = true;
         }
       }
-      if (!ignoreBlockAttributesInsertion) {
-        delta.insert('\n', attributes);
-      }
+      endLine();
     }
 
     return delta.toList();
+  }
+
+  /// The nodes of [element], with the content of each `<div>` in its place.
+  Iterable<dom.Node> _contentOf(dom.Element element) sync* {
+    for (final node in element.nodes) {
+      if (node is dom.Element && node.isDivBlock) {
+        yield* _contentOf(node);
+      } else {
+        yield node;
+      }
+    }
+  }
+
+  void _startNewLine(Delta delta) {
+    if (!_isAtLineStart(delta)) delta.insert('\n');
+  }
+
+  /// Whether the last line of [delta] is empty or blank.
+  bool _isAtLineStart(Delta delta) {
+    for (final op in delta.toList().reversed) {
+      final Object? data = op.data;
+      if (data is! String) return false;
+      if (data.split('\n').last.trim().isNotEmpty) return false;
+      if (data.contains('\n')) return true;
+    }
+    return true;
   }
 
   @override
