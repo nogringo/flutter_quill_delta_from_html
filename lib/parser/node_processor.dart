@@ -44,89 +44,86 @@ void processNode(
     if (node.isSuperscript) newAttributes['script'] = 'super';
 
     // Use custom block definitions if provided
-    if (customBlocks != null && customBlocks.isNotEmpty) {
-      for (var customBlock in customBlocks) {
-        if (customBlock.matches(node)) {
-          final operations =
-              customBlock.convert(node, currentAttributes: newAttributes);
-          operations.forEach((Operation op) {
-            delta.insert(op.data, op.attributes);
-          });
-          continue;
-        }
+    final CustomHtmlPart? customBlock =
+        customBlocks?.where((block) => block.matches(node)).firstOrNull;
+    if (customBlock != null) {
+      for (final Operation op
+          in customBlock.convert(node, currentAttributes: newAttributes)) {
+        delta.insert(op.data, op.attributes);
       }
-    } else {
-      // Handle <span> tags
-      if (node.isSpan) {
-        final spanAttributes = parseStyleAttribute(
-          node.localName!,
-          node.getSafeAttribute('style'),
-          onDetectLineheightCssVariable: onDetectLineheightCssVariable,
-        );
-        if (addSpanAttrs) {
-          newAttributes.remove('align');
-          newAttributes.remove('direction');
-          newAttributes.remove('indent');
-          if (removeTheseAttributesFromSpan != null &&
-              removeTheseAttributesFromSpan.isNotEmpty) {
-            for (final attr in removeTheseAttributesFromSpan) {
-              newAttributes.remove(attr);
-            }
-          }
-          newAttributes = {...spanAttributes, ...newAttributes};
-        }
-      }
+      return;
+    }
 
-      // Handle <img> tags
-      if (node.isImg) {
-        final String src = node.attributes['src'] ?? '';
-        final String styles = node.attributes['style'] ?? '';
-        final String align = node.attributes['align'] ?? '';
-        final attributes = parseImageStyleAttribute(styles, align);
-        if (src.isNotEmpty) {
-          delta.insert(
-            {'image': src},
-            styles.isEmpty
-                ? null
-                : {
-                    'style': attributes.entries
-                        .map((entry) => '${entry.key}:${entry.value}')
-                        .toList()
-                        .join(';'),
-                  },
-          );
-        }
-      }
-
-      // Handle <video> tags
-      if (node.isVideo) {
-        final String? src = node.getAttribute('src');
-        final String? sourceSrc = node.nodes
-            .where((node) => node.nodeType == dom.Node.ELEMENT_NODE)
-            .firstOrNull
-            ?.attributes['src'];
-        if (src != null && src.isNotEmpty ||
-            sourceSrc != null && sourceSrc.isNotEmpty) {
-          delta.insert({'video': src ?? sourceSrc});
-        }
-      }
-
-      // Handle <a> tags (links)
-      if (node.isLink) {
-        final String? src = node.attributes['href'];
-        if (src != null) {
-          newAttributes.remove('indent');
-          newAttributes['link'] = src;
-        }
-      }
-
-      // Handle <br> tags (line breaks)
-      if (node.isBreakLine) {
+    // Handle <span> tags
+    if (node.isSpan) {
+      final spanAttributes = parseStyleAttribute(
+        node.localName!,
+        node.getSafeAttribute('style'),
+        onDetectLineheightCssVariable: onDetectLineheightCssVariable,
+      );
+      if (addSpanAttrs) {
         newAttributes.remove('align');
         newAttributes.remove('direction');
         newAttributes.remove('indent');
-        delta.insert('\n');
+        if (removeTheseAttributesFromSpan != null &&
+            removeTheseAttributesFromSpan.isNotEmpty) {
+          for (final attr in removeTheseAttributesFromSpan) {
+            newAttributes.remove(attr);
+          }
+        }
+        newAttributes = {...spanAttributes, ...newAttributes};
       }
+    }
+
+    // Handle <img> tags
+    if (node.isImg) {
+      final String src = node.attributes['src'] ?? '';
+      final String styles = node.attributes['style'] ?? '';
+      final String align = node.attributes['align'] ?? '';
+      final attributes = parseImageStyleAttribute(styles, align);
+      if (src.isNotEmpty) {
+        delta.insert(
+          {'image': src},
+          styles.isEmpty
+              ? null
+              : {
+                  'style': attributes.entries
+                      .map((entry) => '${entry.key}:${entry.value}')
+                      .toList()
+                      .join(';'),
+                },
+        );
+      }
+    }
+
+    // Handle <video> tags
+    if (node.isVideo) {
+      final String? src = node.getAttribute('src');
+      final String? sourceSrc = node.nodes
+          .where((node) => node.nodeType == dom.Node.ELEMENT_NODE)
+          .firstOrNull
+          ?.attributes['src'];
+      if (src != null && src.isNotEmpty ||
+          sourceSrc != null && sourceSrc.isNotEmpty) {
+        delta.insert({'video': src ?? sourceSrc});
+      }
+    }
+
+    // Handle <a> tags (links)
+    if (node.isLink) {
+      final String? src = node.attributes['href'];
+      if (src != null) {
+        newAttributes.remove('indent');
+        newAttributes['link'] = src;
+      }
+    }
+
+    // Handle <br> tags (line breaks)
+    if (node.isBreakLine) {
+      newAttributes.remove('align');
+      newAttributes.remove('direction');
+      newAttributes.remove('indent');
+      delta.insert('\n');
     }
 
     // Recursively process child nodes
@@ -136,6 +133,7 @@ void processNode(
         newAttributes,
         delta,
         addSpanAttrs: addSpanAttrs,
+        customBlocks: customBlocks,
         onDetectLineheightCssVariable: onDetectLineheightCssVariable,
       );
     }

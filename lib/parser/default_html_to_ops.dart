@@ -130,6 +130,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
         node,
         attributes,
         delta,
+        customBlocks: customBlocks,
         onDetectLineheightCssVariable: onDetectLineheightCssVariable,
       );
     }
@@ -189,6 +190,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
         delta,
         addSpanAttrs: true,
         removeTheseAttributesFromSpan: ['size'],
+        customBlocks: customBlocks,
         onDetectLineheightCssVariable: onDetectLineheightCssVariable,
       );
     }
@@ -217,12 +219,18 @@ class DefaultHtmlToOperations extends HtmlOperations {
     for (final node in element.nodes) {
       if (node.nodeType == dom.Node.TEXT_NODE) {
         delta.insert(node.text);
-      } else if (node.nodeType == dom.Node.ELEMENT_NODE) {
-        final ops = resolveCurrentElement(node as dom.Element);
+      } else if (node is dom.Element) {
+        final customOps = _customBlockToOp(node);
+        final ops = customOps ?? resolveCurrentElement(node);
         for (final op in ops) {
           delta.insert(op.data, op.attributes);
         }
-        if (node.isParagraph) {
+        final bool needsNewLine = customOps == null
+            ? node.isParagraph
+            : (node.isParagraph || node.isBlock) &&
+                customOps.isNotEmpty &&
+                !customOps.last.data.toString().endsWith('\n');
+        if (needsNewLine) {
           delta.insert('\n');
         }
       }
@@ -230,6 +238,14 @@ class DefaultHtmlToOperations extends HtmlOperations {
 
     return delta.toList();
   }
+
+  /// Converts [element] with the first of the [customBlocks] that matches it.
+  ///
+  /// Returns null if none of them does.
+  List<Operation>? _customBlockToOp(dom.Element element) => customBlocks
+      ?.where((block) => block.matches(element))
+      .firstOrNull
+      ?.convert(element);
 
   @override
   List<Operation> listToOp(dom.Element element, [int indentLevel = 0]) {
@@ -288,7 +304,9 @@ class DefaultHtmlToOperations extends HtmlOperations {
             ignoreBlockAttributesInsertion = true;
             delta.insert('\n', attributes);
           }
-          ops.addAll(resolveCurrentElement(element, indent));
+          ops.addAll(
+            _customBlockToOp(element) ?? resolveCurrentElement(element, indent),
+          );
           for (final op in ops) {
             delta.insert(op.data, op.attributes);
           }
@@ -354,6 +372,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
         node,
         {},
         delta,
+        customBlocks: customBlocks,
         onDetectLineheightCssVariable: onDetectLineheightCssVariable,
       );
     }
