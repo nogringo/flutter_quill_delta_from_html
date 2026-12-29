@@ -36,7 +36,8 @@ abstract class HtmlOperations {
     // the current element could be into a <li> then it's node can be
     // a <strong> or a <em>, or even a <span> then we first need to verify
     // if a inline an store into it to parse the attributes as we need
-    if (isInline(element.localName!)) {
+    final bool isInlineCode = element.isCode && !element.isCodeBlock;
+    if (isInline(element.localName!) || isInlineCode) {
       final Delta delta = Delta();
       final Map<String, dynamic> attributes = {};
       if (element.isStrong) attributes['bold'] = true;
@@ -45,6 +46,7 @@ abstract class HtmlOperations {
       if (element.isStrike) attributes['strike'] = true;
       if (element.isSubscript) attributes['script'] = 'sub';
       if (element.isSuperscript) attributes['script'] = 'super';
+      if (isInlineCode) attributes['code'] = true;
       if (element.attributes.containsKey('style')) {
         final styleAttributes = parseStyleAttribute(
           element.localName!,

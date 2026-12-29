@@ -46,6 +46,9 @@ This is a **Dart** package that converts **HTML** input into Quill **Delta** for
     <!--Code Blocks-->
         <pre>, <code>: Code blocks
 
+    <!--Inline code-->
+        <p>Run <code>ls</code></p>: Code inside a line of text
+
     <!--Text Alignment, inline text align and direction-->
         <p style="text-align:left|center|right|justify">: Paragraph style alignment
         <p align="left|center|right|justify">: Paragraph alignment
