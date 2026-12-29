@@ -224,6 +224,76 @@ void main() {
       expect(delta, expectedDelta);
     });
 
+    test('Each item of a checklist has its own state', () {
+      const checked = '<input type="checkbox" checked>';
+      const unchecked = '<input type="checkbox">';
+      final cases = {
+        '<ul><li>${checked}A</li><li>${unchecked}B</li><li>C</li></ul>': [
+          'checked',
+          'unchecked',
+          'bullet',
+        ],
+        '<ol><li>A</li><li>${unchecked}B</li><li>${checked}C</li></ol>': [
+          'ordered',
+          'unchecked',
+          'checked',
+        ],
+        '<ul><li data-checked="true">A</li><li>B</li><li data-checked="false">C</li></ul>':
+            ['checked', 'bullet', 'unchecked'],
+        '<ul><li data-checked="true">A</li><li>${unchecked}B</li><li>C</li></ul>':
+            ['checked', 'unchecked', 'bullet'],
+      };
+
+      cases.forEach((html, states) {
+        expect(
+          HtmlToDelta().convert(html),
+          Delta()
+            ..insert('A')
+            ..insert('\n', {'list': states[0]})
+            ..insert('B')
+            ..insert('\n', {'list': states[1]})
+            ..insert('C')
+            ..insert('\n', {'list': states[2]})
+            ..insert('\n'),
+          reason: html,
+        );
+      });
+    });
+
+    test('Checkbox of a nested list does not change the parent item', () {
+      const checked = '<input type="checkbox" checked>';
+      const unchecked = '<input type="checkbox">';
+      final cases = {
+        '<ul><li>A<ul><li>${checked}B</li></ul></li><li>C</li></ul>': [
+          'bullet',
+          'checked',
+          'bullet',
+        ],
+        '<ul><li>A<ul><li>${checked}B</li></ul></li><li>${unchecked}C</li></ul>':
+            ['bullet', 'checked', 'unchecked'],
+        '<ol><li>${checked}A<ul><li>B</li></ul></li><li>C</li></ol>': [
+          'checked',
+          'bullet',
+          'ordered',
+        ],
+      };
+
+      cases.forEach((html, states) {
+        expect(
+          HtmlToDelta().convert(html),
+          Delta()
+            ..insert('A')
+            ..insert('\n', {'list': states[0]})
+            ..insert('B')
+            ..insert('\n', {'list': states[1], 'indent': 1})
+            ..insert('C')
+            ..insert('\n', {'list': states[2]})
+            ..insert('\n'),
+          reason: html,
+        );
+      });
+    });
+
     test('Complex Nested list', () {
       const html =
           """<ul><li>List item one </li><li>List item two with subitems: <ul><li>Subitem 1</li><li>Subitem 2</li></ul></li><li>Final list item</li></ul>""";
