@@ -92,7 +92,7 @@ class HtmlToDelta {
   ///
   /// Parameters:
   /// - [htmlText]: The HTML string to convert into Delta operations.
-  /// - [transformTableAsEmbed]: Determine if the table will be inserted as an embed or a simple paragraph.
+  /// - [transformTableAsEmbed]: Determine if the table will be inserted as an embed, or as text with one line per row and a tab between the cells.
   ///
   /// Returns:
   /// A Delta object representing the formatted content from HTML.
@@ -260,7 +260,7 @@ class HtmlToDelta {
       // operation already has a new line, this would otherwise
       // create a double new line
       final bool needsNewLine = operations.isEmpty
-          ? node.isBlock
+          ? node.isBlock && !node.isTable
           : !_endsWithNewLine(operations.last);
       if (nextIsBlock && needsNewLine) {
         operations.add(Operation.insert('\n'));

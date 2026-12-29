@@ -6,6 +6,12 @@ import 'package:flutter_quill_delta_from_html/parser/typedef/typedefs.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:flutter_quill_delta_from_html/parser/node_processor.dart';
 
+// Unlike `trim`, they keep non-breaking spaces
+final RegExp _leadingWhitespace = RegExp(r'^[ \t\n\r\f]+');
+final RegExp _trailingWhitespace = RegExp(r'[ \t\n\r\f]+$');
+
+typedef _Cell = ({List<Operation> content, Operation? lineEnd});
+
 /// Default implementation of `HtmlOperations` for converting common HTML to Delta operations.
 ///
 /// This class provides default implementations for converting common HTML elements
@@ -491,18 +497,82 @@ class DefaultHtmlToOperations extends HtmlOperations {
       ];
     }
 
-    final List<Operation> ops = <Operation>[];
-    for (final dom.Node node in element.nodes) {
-      if (node.nodeType == dom.Node.ELEMENT_NODE) {
-        final element = node as dom.Element;
-        if (element.localName == 'td') {
-          ops.addAll(paragraphToOp(element));
-        } else {
-          ops.addAll(divToOp(element));
-        }
+    if (element.localName == 'tr') return _rowToOp(element);
+
+    final Delta delta = Delta();
+    for (final dom.Element child in element.children) {
+      final List<Operation> ops = switch (child.localName) {
+        'tr' || 'thead' || 'tbody' || 'tfoot' => tableToOp(child),
+        _ => _cellToOp(child).content,
+      };
+      if (ops.isEmpty) continue;
+      if (delta.isNotEmpty && !_endsWithNewLine(delta.last)) {
+        delta.insert('\n');
+      }
+      for (final Operation op in ops) {
+        delta.insert(op.data, op.attributes);
       }
     }
 
-    return ops;
+    return delta.toList();
+  }
+
+  /// Converts a `<tr>` to a single line, with a tab between its cells.
+  List<Operation> _rowToOp(dom.Element row) {
+    final List<_Cell> cells = row.children.map(_cellToOp).toList();
+    if (cells.every((cell) => cell.content.isEmpty)) return <Operation>[];
+
+    final Delta delta = Delta();
+    for (int i = 0; i < cells.length; i++) {
+      if (i > 0) delta.insert('\t');
+      for (final Operation op in cells[i].content) {
+        delta.insert(op.data, op.attributes);
+      }
+    }
+    // The cells share one line, which can only have the format they agree on
+    final Operation? lineEnd = cells.first.lineEnd;
+    if (lineEnd != null && cells.every((cell) => cell.lineEnd == lineEnd)) {
+      delta.push(lineEnd);
+    }
+
+    return delta.toList();
+  }
+
+  _Cell _cellToOp(dom.Element cell) {
+    final List<Operation> ops =
+        cell.localName == 'td' ? paragraphToOp(cell) : divToOp(cell);
+    final Operation? last = ops.lastOrNull;
+    final bool hasLineFormat = last != null &&
+        last.attributes != null &&
+        _isBlank(last) &&
+        _endsWithNewLine(last);
+    return (
+      content: _trim(ops),
+      lineEnd: hasLineFormat ? Operation.insert('\n', last.attributes) : null,
+    );
+  }
+
+  /// Removes the whitespace around [ops], line breaks included.
+  List<Operation> _trim(List<Operation> ops) {
+    final int start = ops.indexWhere((op) => !_isBlank(op));
+    if (start == -1) return <Operation>[];
+    final int end = ops.lastIndexWhere((op) => !_isBlank(op)) + 1;
+    final List<Operation> trimmed = ops.sublist(start, end);
+    trimmed.first = _remove(_leadingWhitespace, trimmed.first);
+    trimmed.last = _remove(_trailingWhitespace, trimmed.last);
+    return trimmed;
+  }
+
+  Operation _remove(RegExp pattern, Operation op) {
+    final Object? data = op.data;
+    if (data is! String) return op;
+    return Operation.insert(data.replaceFirst(pattern, ''), op.attributes);
+  }
+
+  bool _isBlank(Operation op) => _remove(_leadingWhitespace, op).data == '';
+
+  bool _endsWithNewLine(Operation op) {
+    final Object? data = op.data;
+    return data is String && data.endsWith('\n');
   }
 }
