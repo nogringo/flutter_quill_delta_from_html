@@ -295,7 +295,7 @@ class HtmlToDelta {
     // `shouldInsertANewLine` is the documented way to separate paragraphs (#17),
     // do not separate them twice
     if (nextNode.isParagraph && shouldInsertNewLine) return false;
-    return nextNode.isBlock;
+    return nextNode.isBlock || nextNode.isContainer;
   }
 
   String _nameOf(dom.Node? node) =>

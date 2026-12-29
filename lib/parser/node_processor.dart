@@ -129,6 +129,8 @@ void processNode(
       }
     }
 
+    if (node.hasHiddenText) return;
+
     // Recursively process child nodes
     for (final child in node.nodes) {
       processNode(

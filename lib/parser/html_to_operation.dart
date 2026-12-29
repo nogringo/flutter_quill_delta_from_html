@@ -78,6 +78,9 @@ abstract class HtmlOperations {
         transformTableAsEmbed,
       ));
     }
+    if (element.isUnsupported) {
+      ops.addAll(element.isContainer ? divToOp(element) : spanToOp(element));
+    }
     return ops;
   }
 
