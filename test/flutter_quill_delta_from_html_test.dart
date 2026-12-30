@@ -176,6 +176,24 @@ void main() {
       }
     });
 
+    test('Last value of a repeated direction or alignment wins', () {
+      const rtl = {'direction': 'rtl'};
+      const center = {'align': 'center'};
+      const cases = <String, Map<String, dynamic>>{
+        'direction:rtl;direction:ltr': {},
+        'direction:ltr;direction:rtl': rtl,
+        'direction:rtl;direction:invalid': rtl,
+        'text-align:center;text-align:start': {},
+        'text-align:start;text-align:center': center,
+        'text-align:center;text-align:invalid': center,
+        'text-align:center;direction:rtl;direction:ltr': center,
+      };
+
+      cases.forEach((style, attributes) {
+        expect(parseStyleAttribute('p', style), attributes, reason: style);
+      });
+    });
+
     test('Direction is never set on inline text', () {
       for (final html in [
         '<span style="direction:rtl">A</span>',
