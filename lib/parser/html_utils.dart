@@ -86,7 +86,7 @@ Map<String, dynamic> parseStyleAttribute(
         case 'direction':
           if (value == 'rtl') {
             attributes['direction'] = value;
-          } else if (value == 'ltr') {
+          } else if (value case 'ltr' || 'inherit') {
             attributes.remove('direction');
           }
           break;
@@ -94,17 +94,25 @@ Map<String, dynamic> parseStyleAttribute(
           final color = validateAndGetColor(value);
           if (color != null) {
             attributes['color'] = color;
+          } else if (value == 'inherit') {
+            attributes.remove('color');
           }
           break;
         case 'background-color':
           final color = validateAndGetColor(value);
           if (color != null) {
             attributes['background'] = color;
+          } else if (value == 'inherit') {
+            attributes.remove('background');
           }
           break;
         case 'padding-left' || 'padding-right':
           final indentation = parseToIndent(value);
-          if (indentation == 0 && !_length.hasMatch(value)) break;
+          if (indentation == 0 &&
+              value != 'inherit' &&
+              !_length.hasMatch(value)) {
+            break;
+          }
           // Both sides share the attribute: 0 keeps the value of the other one
           indentations.remove(key);
           if (indentation != 0) indentations[key] = indentation;
@@ -114,6 +122,11 @@ Map<String, dynamic> parseStyleAttribute(
           }
           break;
         case 'font-size':
+          if (value == 'inherit') {
+            fontSize = null;
+            attributes.remove('size');
+            break;
+          }
           String? sizeToPass;
 
           // Handle default values used by [vsc_quill_delta_to_html]
@@ -144,10 +157,14 @@ Map<String, dynamic> parseStyleAttribute(
           attributes['size'] = sizeToPass;
           break;
         case 'font-family':
-          attributes['font'] = value;
+          if (value == 'inherit') {
+            attributes.remove('font');
+          } else {
+            attributes['font'] = value;
+          }
           break;
         case 'line-height':
-          if (value != 'inherit') lineHeightValue = value;
+          lineHeightValue = value == 'inherit' ? null : value;
           break;
         case 'font-style':
           if (value.contains('italic')) {

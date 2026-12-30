@@ -25,7 +25,10 @@ String _toLowerCase(String declaration) {
   final String property = declaration.substring(0, valueStart).toLowerCase();
   final String value = declaration.substring(valueStart);
   // The names of fonts are copied to the Delta
-  if (property.trimLeft().startsWith('font-family')) return '$property$value';
+  if (property.trimLeft().startsWith('font-family') &&
+      value.trim().toLowerCase() != 'inherit') {
+    return '$property$value';
+  }
   return property +
       value.replaceAllMapped(
         _keptOrUppercase,

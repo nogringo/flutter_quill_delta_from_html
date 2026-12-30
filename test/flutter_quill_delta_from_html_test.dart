@@ -222,6 +222,7 @@ void main() {
         'padding-left:3em;padding-left:0px': '',
         'padding-left:3em;padding-left:0cm': '',
         'padding-left:3em;padding-left:1px': '',
+        'padding-left:3em;padding-left:inherit': '',
         'padding-right:3em;padding-right:0': '',
         'padding-left:0;padding-left:3em': 'padding-left:3em',
         'padding-left:3em;padding-left:6em': 'padding-left:6em',
@@ -337,6 +338,7 @@ void main() {
       const cases = <String, Map<String, dynamic>>{
         'direction:rtl;direction:ltr': {},
         'direction:ltr;direction:rtl': rtl,
+        'direction:rtl;direction:inherit': {},
         'direction:rtl;direction:invalid': rtl,
         'text-align:center;text-align:start': {},
         'text-align:center;text-align:inherit': {},
@@ -381,6 +383,7 @@ void main() {
         'line-height: 24px; font-size: 12px': 2.0,
         'font-size: 24px; line-height: 1.5rem': 1.0,
         'line-height: inherit': null,
+        'font-size: 32px; font-size: inherit; line-height: 24px': 1.5,
       };
       lineHeights.forEach((style, lineHeight) {
         for (final tag in ['p', 'h1']) {
@@ -552,7 +555,7 @@ void main() {
         '<b $normal><b>A</b></b>': bold,
         '<b $normal><span style="font-weight:bold">A</span></b>': bold,
         '<b style="font-weight:700">A</b>': bold,
-        '<b style="font-weight:inherit">A</b>': bold,
+        '<b style="font-weight:inherit">A</b>': null,
         '<b style="font-weight:var(--weight)">A</b>': bold,
         '<b style="font-style:normal">A</b>': bold,
         '<i style="font-weight:normal">A</i>': italic,
@@ -652,6 +655,54 @@ void main() {
         Delta()
           ..insert('A', underline)
           ..insert('\n'),
+      );
+    });
+
+    test('inherit gives the value of the parent', () {
+      const styles = {
+        'color:#ff0000': {'color': '#ff0000'},
+        'background-color:#ff0000': {'background': '#ff0000'},
+        'font-family:Arial': {'font': 'Arial'},
+        'font-size:20px': {'size': '20'},
+        'font-weight:bold': {'bold': true},
+        'font-style:italic': {'italic': true},
+        'text-decoration:underline': {'underline': true},
+      };
+      const boldInherit = 'style="font-weight:inherit"';
+      final cases = <String, Map<String, dynamic>?>{
+        '<p><b $boldInherit>A</b></p>': null,
+        '<p><b><b $boldInherit>A</b></b></p>': {'bold': true},
+        '<p><b><span style="font-weight:normal;font-weight:inherit">A</span>'
+            '</b></p>': {'bold': true},
+        '<p><i style="font-style:inherit">A</i></p>': null,
+        '<p><i><i style="font-style:inherit">A</i></i></p>': {'italic': true},
+        '<p><u style="text-decoration:inherit">A</u></p>': null,
+        '<p><u><u style="text-decoration:inherit">A</u></u></p>': {
+          'underline': true,
+        },
+      };
+      styles.forEach((style, attributes) {
+        final inherit = '${style.split(':').first}:inherit';
+        cases.addAll({
+          '<p><span style="$inherit">A</span></p>': null,
+          '<span style="$inherit">A</span>': null,
+          '<p style="$inherit">A</p>': null,
+          '<p><span style="$style;$inherit">A</span></p>': null,
+          '<p style="$style;$inherit">A</p>': null,
+          '<p><span style="$inherit;$style">A</span></p>': attributes,
+          '<p><span style="$style"><span style="$inherit">A</span></span></p>':
+              attributes,
+        });
+      });
+
+      cases.forEach((html, attributes) {
+        final operation = HtmlToDelta().convert(html).first;
+        expect(operation.data.toString().trim(), 'A', reason: html);
+        expect(operation.attributes, attributes, reason: html);
+      });
+      expect(
+        parseStyleAttribute('p', 'line-height:2;line-height:inherit'),
+        isEmpty,
       );
     });
 
@@ -1584,6 +1635,7 @@ void main() {
             '<p><span style="font-size:20px">A</span></p>',
         '<p><span style="FONT-SIZE: 1.5EM">A</span></p>':
             '<p><span style="font-size:1.5em">A</span></p>',
+        '<p><span style="FONT-FAMILY: INHERIT">A</span></p>': '<p>A</p>',
         '<p><span style="COLOR: RED">A</span></p>':
             '<p><span style="color:red">A</span></p>',
         '<img src="a.png" style="WIDTH: 50PX">':
@@ -3042,6 +3094,35 @@ void main() {
         final Operation operation = HtmlToDelta().convert(html).first;
         expect(operation.data, 'A', reason: html);
         expect(operation.attributes, attributes, reason: html);
+      });
+    });
+
+    test('A block with inherit has the value of its parent', () {
+      const styles = {
+        'color:#ff0000': 'color:#0000ff',
+        'font-family:Arial': 'font-family:Tinos',
+        'font-size:20px': 'font-size:30px',
+        'font-weight:bold': 'font-weight:normal',
+        'font-style:italic': 'font-style:normal',
+        'direction:rtl': 'direction:ltr',
+        'line-height:2': 'line-height:1',
+        'text-align:center': 'text-align:right',
+      };
+      final cases = {
+        for (final MapEntry(key: style, value: other) in styles.entries)
+          '<div style="$style"><p style="$other;${other.split(':').first}'
+              ':inherit">A</p></div>': '<div style="$style"><p>A</p></div>',
+        // It wins over the attributes
+        '<div dir="rtl"><p dir="ltr" style="direction:inherit">A</p></div>':
+            '<p dir="rtl">A</p>',
+        '<div align="center"><p align="right" style="text-align:inherit">A</p>'
+            '</div>': '<p align="center">A</p>',
+      };
+
+      cases.forEach((html, expected) {
+        final delta = HtmlToDelta().convert(html);
+        expect(delta, HtmlToDelta().convert(expected), reason: html);
+        expect(delta, isNot(HtmlToDelta().convert('<p>A</p>')), reason: html);
       });
     });
 

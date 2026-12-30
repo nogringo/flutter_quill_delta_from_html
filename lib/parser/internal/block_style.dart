@@ -107,14 +107,18 @@ class BlockStyle {
 
     final String style = styleOf(element);
     removeDisabledFormats(attributes, style, inherited: inherited);
+    if (element.attributes.containsKey('dir')) attributes.remove('direction');
     // Some values have no attribute, like `font-weight: normal`, but still
     // replace the inherited one
     for (final declaration in declarationsOf(style)) {
       final List<String> parts = declaration.split(':');
-      if (parts.length != 2 || parts[1].trim() == 'inherit') continue;
-      attributes.remove(_inheritedProperties[parts[0].trim()]);
+      final String? name = _inheritedProperties[parts[0].trim()];
+      if (parts.length != 2 || name == null) continue;
+      attributes.remove(name);
+      if (parts[1].trim() == 'inherit' && inherited.containsKey(name)) {
+        attributes[name] = inherited[name];
+      }
     }
-    if (element.attributes.containsKey('dir')) attributes.remove('direction');
 
     final Map<String, dynamic> own = parseStyleAttribute(
       element.localName!,
