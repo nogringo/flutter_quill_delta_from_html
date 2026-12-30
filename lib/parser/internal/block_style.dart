@@ -98,21 +98,17 @@ class BlockStyle {
     }
     if (element.attributes.containsKey('dir')) attributes.remove('direction');
 
-    final Map<String, dynamic> own = {};
-    for (final value in [
-      style,
-      // The one of a table moves the table, not its text
-      if (element.localName != 'table') element.getSafeAttribute('align'),
-      element.getSafeAttribute('dir'),
-    ]) {
-      own.addAll(
-        parseStyleAttribute(
-          element.localName!,
-          value,
-          onDetectLineheightCssVariable: onDetectLineheightCssVariable,
-        ),
-      );
-    }
+    final Map<String, dynamic> own = parseStyleAttribute(
+      element.localName!,
+      [
+        // The one of a table moves the table, not its text
+        if (element.localName != 'table') element.getSafeAttribute('align'),
+        element.getSafeAttribute('dir'),
+        // Comes last, because it wins over the attributes
+        style,
+      ].join(';'),
+      onDetectLineheightCssVariable: onDetectLineheightCssVariable,
+    );
     final bool isInline = !blockTags.contains(element.localName);
     if (isInline) own.remove('indent');
     if (onlyInherited) {
