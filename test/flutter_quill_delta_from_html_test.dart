@@ -207,7 +207,7 @@ void main() {
         ..insert('\n');
 
       final expectedDeltaCustom = Delta()
-        ..insert('This is a paragraph example 4', {"size": "15"})
+        ..insert('This is a paragraph example 4', {"size": "16"})
         ..insert('\n');
 
       expect(deltaSmall, expectedDeltaSmall);
@@ -252,6 +252,31 @@ void main() {
             .convert('<p style="padding-left:3em;padding-left:0">A</p>'),
         HtmlToDelta().convert('<p>A</p>'),
       );
+    });
+
+    test('Font sizes in points', () {
+      const sizes = {
+        '9pt': '12',
+        '9.75pt': '13',
+        '10pt': '13',
+        '10.5pt': '14',
+        '11pt': '14',
+        '12pt': '16',
+        '15pt': '20',
+        '18pt': '24',
+        '24pt': '32',
+        '72pt': '96',
+      };
+      for (final MapEntry(key: value, value: size) in sizes.entries) {
+        expect(
+          HtmlToDelta()
+              .convert('<p><span style="font-size:$value">A</span></p>'),
+          Delta()
+            ..insert('A', {'size': size})
+            ..insert('\n'),
+          reason: value,
+        );
+      }
     });
 
     test('Paragraph to RTL', () {

@@ -5,7 +5,7 @@ const double mmSizeMultiplier = 3.7795275591;
 // constant inches multiplier
 const double inchSizeMultiplier = 96;
 // constant points multiplier
-const double pointSizeMultiplier = 1.3333333333;
+const double pointSizeMultiplier = 4 / 3;
 // constant picas multiplier
 const double picasSizeMultiplier = 16;
 
