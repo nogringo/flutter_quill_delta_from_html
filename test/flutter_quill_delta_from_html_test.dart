@@ -433,6 +433,8 @@ void main() {
         '<p><u style="text-decoration:line-through">A</u></p>': strike,
         '<u style="text-decoration:line-through">A</u>': strike,
         '<p><s style="text-decoration:underline">A</s></p>': underline,
+        '<p><u style="text-decoration-line:none">A</u></p>': null,
+        '<p><s style="text-decoration-line:underline">A</s></p>': underline,
         '<p><u style="text-decoration:underline dotted">A</u></p>': underline,
         '<p><u style="text-decoration:invalid">A</u></p>': underline,
         '<p><u style="text-decoration-skip-ink:none">A</u></p>': underline,
@@ -1547,6 +1549,33 @@ void main() {
         ..insert('\n');
 
       expect(delta, expectedDelta);
+    });
+
+    test('text-decoration-line', () {
+      const underline = {'underline': true};
+      const strike = {'strike': true};
+      const cases = <String, Map<String, dynamic>?>{
+        'underline': underline,
+        'line-through': strike,
+        'underline line-through': {...underline, ...strike},
+        'overline': null,
+        'none': null,
+      };
+
+      cases.forEach((value, attributes) {
+        for (final html in [
+          '<p><span style="text-decoration-line: $value;">A</span></p>',
+          '<p style="text-decoration-line: $value;">A</p>',
+        ]) {
+          expect(
+            HtmlToDelta().convert(html),
+            Delta()
+              ..insert('A', attributes)
+              ..insert('\n'),
+            reason: html,
+          );
+        }
+      });
     });
   });
 
