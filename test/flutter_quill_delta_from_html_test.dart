@@ -1727,7 +1727,7 @@ void main() {
         HtmlToDelta().convert('<p>A</p><a href="x"><img src="i"></a>B'),
         Delta()
           ..insert('A')
-          ..insert({'image': 'i'})
+          ..insert({'image': 'i'}, {'link': 'x'})
           ..insert('B\n'),
       );
     });
@@ -2724,7 +2724,7 @@ void main() {
           '<p>A $embed</p>',
           '<div>$embed</div>',
           '<ul><li>$embed</li></ul>',
-          '<h1><a href="l"><b>$embed</b></a></h1>',
+          '<h1><i><b>$embed</b></i></h1>',
         ]) {
           final op = HtmlToDelta()
               .convert(wrapped)
@@ -2774,6 +2774,71 @@ void main() {
           );
         }
       });
+    });
+  });
+
+  group('Link and alternative text of images', () {
+    const image = {'image': 's'};
+
+    void expectImage(String html, Map<String, dynamic>? attributes) {
+      final op = HtmlToDelta()
+          .convert(html)
+          .toList()
+          .singleWhere((op) => op.data is! String);
+      expect(op.data, image, reason: html);
+      expect(op.attributes, attributes, reason: html);
+    }
+
+    test('The link is kept', () {
+      for (final html in [
+        '<a href="l"><img src="s"></a>',
+        '<p><a href="l"><img src="s"></a></p>',
+        '<p><a href="l"><b><img src="s"></b></a></p>',
+        '<p><b><a href="l"><img src="s"></a></b></p>',
+        '<h1><a href="l"><img src="s"></a></h1>',
+        '<ul><li><a href="l"><img src="s"></a></li></ul>',
+        '<a href="l"><p><img src="s"></p></a>',
+        '<div><a href="l"><div><img src="s"></div></a></div>',
+        '<table><tr><td><a href="l"><img src="s"></a></td></tr></table>',
+      ]) {
+        expectImage(html, {'link': 'l'});
+      }
+    });
+
+    test('The link is the same on the text next to the image', () {
+      expect(
+        HtmlToDelta().convert('<p><a href="l">A <img src="s"></a> B</p>'),
+        Delta()
+          ..insert('A ', {'link': 'l'})
+          ..insert(image, {'link': 'l'})
+          ..insert(' B\n'),
+      );
+    });
+
+    test('The link of another part of the line is not added', () {
+      expectImage('<p><a href="l">A</a><img src="s"></p>', null);
+      expectImage('<p><a><img src="s"></a></p>', null);
+    });
+
+    test('The alternative text is kept', () {
+      for (final html in [
+        '<img src="s" alt="A &quot;b&quot; &amp; c">',
+        '<p>A <img src="s" alt="A &quot;b&quot; &amp; c"></p>',
+      ]) {
+        expectImage(html, {'alt': 'A "b" & c'});
+      }
+    });
+
+    test('An empty alternative text is not added', () {
+      expectImage('<img src="s" alt="">', null);
+      expectImage('<p><img src="s" alt></p>', null);
+    });
+
+    test('Are kept with the size and the style', () {
+      expectImage(
+        '<p><a href="l"><img src="s" alt="A" width="3" style="margin: 5px"></a></p>',
+        {'link': 'l', 'alt': 'A', 'width': '3', 'style': 'margin:5px'},
+      );
     });
   });
 
