@@ -31,13 +31,17 @@ const Set<String> _lineAttributes = {
   'line-height',
 };
 
-/// Whether [link] inherits the color of a block, which browsers replace with
-/// their own color for links.
+final RegExp _inheritedColor = RegExp(r'^\s*color\s*:\s*inherit\s*$');
+
+/// Whether [link] loses the color of the block around it, because browsers give
+/// links their own, unless their style has `color: inherit`.
 ///
-/// The color of an inline tag is not one of these: Quill writes the color of a
-/// bold link on the `<strong>` around it.
-bool inheritsBlockColor(dom.Element link) {
+/// The color of an inline tag is not lost: Quill writes the color of a bold link
+/// on the `<strong>` around it.
+bool losesBlockColor(dom.Element link) {
   if (!link.attributes.containsKey('href')) return false;
+  final String linkStyle = link.getSafeAttribute('style');
+  if (linkStyle.split(';').any(_inheritedColor.hasMatch)) return false;
   for (dom.Element? e = link.parent; e != null; e = e.parent) {
     final String style = e.getSafeAttribute('style');
     if (parseStyleAttribute(e.localName!, style).containsKey('color')) {
@@ -93,7 +97,7 @@ class BlockStyle {
     if (element.isSubscript) attributes['script'] = 'sub';
     if (element.isSuperscript) attributes['script'] = 'super';
     if (element.isLink) {
-      if (inheritsBlockColor(element)) attributes.remove('color');
+      if (losesBlockColor(element)) attributes.remove('color');
       final String? href = element.getAttribute('href');
       if (href != null) attributes['link'] = href;
     }

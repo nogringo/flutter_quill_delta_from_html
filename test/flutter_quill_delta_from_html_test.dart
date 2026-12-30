@@ -2384,6 +2384,31 @@ void main() {
       });
     });
 
+    test('A link with color: inherit has the color of its block', () {
+      const red = 'style="color:#ff0000"';
+      const inherit = 'style="color:inherit"';
+      const link = {'link': 'l'};
+      const redLink = {'link': 'l', 'color': '#ff0000'};
+      final cases = <String, Map<String, dynamic>>{
+        '<p $red><a href="l" $inherit>A</a></p>': redLink,
+        '<div $red><p><a href="l" $inherit>A</a></p></div>': redLink,
+        '<div $red><a href="l" $inherit><p>A</p></a></div>': redLink,
+        '<ul $red><li><a href="l" $inherit>A</a></li></ul>': redLink,
+        '<p $red><a href="l" style="color:inherit;color:#0000ff">A</a></p>': {
+          'link': 'l',
+          'color': '#0000ff',
+        },
+        '<p $red><a href="l" style="background-color:inherit">A</a></p>': link,
+        '<p $red><a href="l"><span $inherit>A</span></a></p>': link,
+        '<p><a href="l" $inherit>A</a></p>': link,
+      };
+      cases.forEach((html, attributes) {
+        final Operation operation = HtmlToDelta().convert(html).first;
+        expect(operation.data, 'A', reason: html);
+        expect(operation.attributes, attributes, reason: html);
+      });
+    });
+
     test('An anchor without href has the color of the text', () {
       for (final html in [
         '<p style="color:#ff0000"><a name="a">A</a></p>',
