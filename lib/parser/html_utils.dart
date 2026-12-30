@@ -32,6 +32,8 @@ bool isInline(String tag) {
   ].contains(tag);
 }
 
+final RegExp _length = RegExp(r'^([\d.]+(px|pt|pc|r?em|%)|0[a-z]*)$');
+
 /// Parses a CSS style attribute string into Delta attributes.
 ///
 /// Converts CSS styles (like 'text-align', 'color', 'font-size', etc.) from [style]
@@ -54,6 +56,7 @@ Map<String, dynamic> parseStyleAttribute(
   CSSVarible? onDetectLineheightCssVariable,
 }) {
   Map<String, dynamic> attributes = {};
+  final Map<String, int> indentations = {};
   if (style.isEmpty) return attributes;
 
   final styles = declarationsOf(style);
@@ -93,8 +96,13 @@ Map<String, dynamic> parseStyleAttribute(
           break;
         case 'padding-left' || 'padding-right':
           final indentation = parseToIndent(value);
-          if (indentation != 0) {
-            attributes['indent'] = indentation;
+          if (indentation == 0 && !_length.hasMatch(value)) break;
+          // Both sides share the attribute: 0 keeps the value of the other one
+          indentations.remove(key);
+          if (indentation != 0) indentations[key] = indentation;
+          attributes.remove('indent');
+          if (indentations.isNotEmpty) {
+            attributes['indent'] = indentations.values.last;
           }
           break;
         case 'font-size':
