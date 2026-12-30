@@ -1,6 +1,7 @@
 import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter_quill_delta_from_html/flutter_quill_delta_from_html.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/disabled_formats.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/embed_attributes.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/quill_classes.dart';
 import 'package:html/dom.dart' as dom;
 
@@ -93,21 +94,8 @@ void processNode(
     // Handle <img> tags
     if (node.isImg) {
       final String src = node.attributes['src'] ?? '';
-      final String styles = node.attributes['style'] ?? '';
-      final String align = node.attributes['align'] ?? '';
-      final attributes = parseImageStyleAttribute(styles, align);
       if (src.isNotEmpty) {
-        delta.insert(
-          {'image': src},
-          styles.isEmpty
-              ? null
-              : {
-                  'style': attributes.entries
-                      .map((entry) => '${entry.key}:${entry.value}')
-                      .toList()
-                      .join(';'),
-                },
-        );
+        delta.insert({'image': src}, imageAttributesOf(node));
       }
     }
 
@@ -120,7 +108,7 @@ void processNode(
           ?.attributes['src'];
       if (src != null && src.isNotEmpty ||
           sourceSrc != null && sourceSrc.isNotEmpty) {
-        delta.insert({'video': src ?? sourceSrc});
+        delta.insert({'video': src ?? sourceSrc}, videoAttributesOf(node));
       }
     }
 

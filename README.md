@@ -29,7 +29,7 @@ This is a **Dart** package that converts **HTML** input into Quill **Delta** for
         <a>: Hyperlinks with support for the href attribute
 
     <!--Images-->
-        <img>: Images with support for the src, align, and styles
+        <img>: Images with support for the src, width, height, align, and styles
 
     <!--div-->
         <div>: HTML tag containers
@@ -43,8 +43,8 @@ This is a **Dart** package that converts **HTML** input into Quill **Delta** for
         <table>: HTML tag for Tables (basic support) 
         
     <!--Videos -->
-        <video>: Videos with support for the src
-        <iframe class="ql-video">: Videos of Quill
+        <video>: Videos with support for the src, width, and height
+        <iframe class="ql-video">: Videos of Quill, with support for the src, width, and height
 
     <!--Blockquotes-->
         <blockquote>: Block quotations
