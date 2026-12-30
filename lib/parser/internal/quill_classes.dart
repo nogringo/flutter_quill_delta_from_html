@@ -1,3 +1,4 @@
+import 'package:flutter_quill_delta_from_html/parser/internal/font_tag.dart';
 import 'package:html/dom.dart' as dom;
 
 final RegExp _formatClass =
@@ -10,8 +11,10 @@ const Map<String, String> _sizes = {
   'huge': '2.5em',
 };
 
-/// The `style` of [element], after the one of the classes that Quill gives it.
+/// The `style` of [element], after the ones of what it wins over: the attributes
+/// of a `<font>`, then the classes that Quill gives.
 String styleOf(dom.Element element) => [
+      if (element.localName == 'font') ...fontTagDeclarationsOf(element),
       for (final name in element.classes)
         if (_formatClass.firstMatch(name) case final match?)
           _declarationOf(match[1]!, match[2]!),

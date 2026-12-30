@@ -45,8 +45,7 @@ bool losesBlockColor(dom.Element link) {
   if (!link.attributes.containsKey('href')) return false;
   if (declarationsOf(styleOf(link)).any(_inheritedColor.hasMatch)) return false;
   for (dom.Element? e = link.parent; e != null; e = e.parent) {
-    final String style = e.getSafeAttribute('style');
-    if (parseStyleAttribute(e.localName!, style).containsKey('color')) {
+    if (parseStyleAttribute(e.localName!, styleOf(e)).containsKey('color')) {
       return blockTags.contains(e.localName);
     }
   }

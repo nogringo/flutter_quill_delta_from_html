@@ -3992,6 +3992,111 @@ void main() {
     });
   });
 
+  group('Attributes of <font>', () {
+    const red = {'color': '#ff0000'};
+
+    void expectAttributes(Map<String, Map<String, dynamic>?> cases) =>
+        cases.forEach((html, attributes) {
+          final operation = HtmlToDelta().convert(html).first;
+          expect(operation.data.toString().trim(), 'A', reason: html);
+          expect(operation.attributes, attributes, reason: html);
+        });
+
+    test('Set the format of the text', () {
+      const cases = <String, Map<String, dynamic>?>{
+        'color="#ff0000"': red,
+        'color="ff0000"': red,
+        'color="#f00"': red,
+        'color=" RED "': red,
+        'face="Arial"': {'font': 'Arial'},
+        'face="\'Courier New\', monospace"': {
+          'font': "'Courier New', monospace",
+        },
+        'size="0"': {'size': 'small'},
+        'size="1"': {'size': 'small'},
+        'size="2"': {'size': '13'},
+        'size="3"': null,
+        'size="4"': {'size': '18'},
+        'size="5"': {'size': '24'},
+        'size="6"': {'size': '32'},
+        'size="7"': {'size': '48'},
+        'size="12pt"': {'size': '48'},
+        'size="+1"': {'size': '18'},
+        'size="-1"': {'size': '13'},
+        'size="+9"': {'size': '48'},
+        'size="-9"': {'size': 'small'},
+        'color="red" face="Arial" size="5"': {
+          ...red,
+          'font': 'Arial',
+          'size': '24',
+        },
+      };
+      cases.forEach((tagAttributes, attributes) {
+        final font = '<font $tagAttributes>A</font>';
+        expectAttributes({
+          font: attributes,
+          '<p>$font</p>': attributes,
+          '<b>$font</b>': {'bold': true, ...?attributes},
+          '<font $tagAttributes><p>A</p></font>': attributes,
+          '<p><span $tagAttributes>A</span></p>': null,
+        });
+      });
+    });
+
+    test('Are ignored with an unknown value', () {
+      for (final tagAttributes in [
+        'color=""',
+        'color="unknown"',
+        // Not the opacity of CSS
+        'color="#ff00"',
+        'color="#ff000080"',
+        'color="rgb(255,0,0)"',
+        'face=" "',
+        'face="Arial;color:red"',
+        'face="Arial !important"',
+        'size=""',
+        'size="+"',
+        'size="large"',
+      ]) {
+        expectAttributes({'<p><font $tagAttributes>A</font></p>': null});
+      }
+    });
+
+    test('Lose to the style and the classes, win over the parent', () {
+      const parent = 'style="color:#0000ff;font-size:30px"';
+      expectAttributes({
+        '<p><font color="blue" size="5" style="color:red">A</font></p>': {
+          ...red,
+          'size': '24',
+        },
+        '<p><font size="5" style="font-size:20px">A</font></p>': {'size': '20'},
+        '<p><font size="5" style="font-size:invalid">A</font></p>': {
+          'size': '24',
+        },
+        '<p><font size="7" class="ql-size-large">A</font></p>': {
+          'size': 'large',
+        },
+        '<p $parent><font color="red" size="3">A</font></p>': red,
+        '<p $parent><font color="red" style="color:inherit">A</font></p>': {
+          'color': '#0000ff',
+          'size': '30',
+        },
+        // Relative to 3, not to the parent
+        '<font size="6"><font size="+1">A</font></font>': {'size': '18'},
+      });
+    });
+
+    test('Color the link inside, like a style', () {
+      expectAttributes({
+        for (final tag in ['font color="red"', 'span style="color:red"'])
+          '<p style="color:blue"><$tag><a href="l">A</a></p>': {
+            ...red,
+            'link': 'l',
+          },
+      });
+    });
+  });
+
   group('Classes of the HTML of Quill', () {
     const code = {'code-block': true};
 
