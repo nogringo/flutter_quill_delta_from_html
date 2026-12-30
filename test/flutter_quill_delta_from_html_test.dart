@@ -176,6 +176,19 @@ void main() {
       }
     });
 
+    test('End alignment is right in both directions', () {
+      const right = {'align': 'right'};
+      const cases = {
+        'text-align:end': right,
+        'text-align:center;text-align:end': right,
+        'direction:rtl;text-align:end': {...right, 'direction': 'rtl'},
+      };
+
+      cases.forEach((style, attributes) {
+        expect(parseStyleAttribute('p', style), attributes, reason: style);
+      });
+    });
+
     test('Last value of a repeated direction or alignment wins', () {
       const rtl = {'direction': 'rtl'};
       const center = {'align': 'center'};
@@ -185,6 +198,7 @@ void main() {
         'direction:rtl;direction:invalid': rtl,
         'text-align:center;text-align:start': {},
         'text-align:center;text-align:inherit': {},
+        'text-align:end;text-align:start': {},
         'text-align:start;text-align:center': center,
         'text-align:center;text-align:invalid': center,
         'text-align:center;direction:rtl;direction:ltr': center,
