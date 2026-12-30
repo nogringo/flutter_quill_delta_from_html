@@ -84,7 +84,9 @@ class SourceLineBreaksCollapser {
     if (element.isBreakLine) {
       _pending = null;
       _position = _Position.afterBreakLine;
-    } else if (blockTags.contains(element.localName) || element.isCodeBlock) {
+    } else if (blockTags.contains(element.localName) ||
+        element.isCodeBlock ||
+        isQuillVideo(element)) {
       _endBlock();
       if (element.localName != 'pre') _visitChildren(element);
       _endBlock();

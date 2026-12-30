@@ -3368,6 +3368,109 @@ void main() {
     });
   });
 
+  group('Videos of Quill', () {
+    const video = {'video': 'https://v'};
+    const iframe =
+        '<iframe class="ql-video" frameborder="0" allowfullscreen="true" src="https://v"></iframe>';
+
+    void expectDelta(String html, Delta expected, {HtmlToDelta? converter}) {
+      for (final wrapped in [html, '<div>$html</div>']) {
+        expect(
+          (converter ?? HtmlToDelta()).convert(wrapped),
+          expected,
+          reason: wrapped,
+        );
+      }
+    }
+
+    test('Are on their own line', () {
+      for (final html in [
+        '<p>A</p>$iframe<p>B</p>',
+        '<p>A</p>\n$iframe\n<p>B</p>',
+        '<p>A</p><p>$iframe</p><p>B</p>',
+        '<p>A$iframe</p><p>B</p>',
+        'A${iframe}B',
+      ]) {
+        expectDelta(
+          html,
+          Delta()
+            ..insert('A\n')
+            ..insert(video)
+            ..insert('\nB\n'),
+        );
+      }
+      expectDelta(
+        '$iframe$iframe',
+        Delta()
+          ..insert(video)
+          ..insert('\n')
+          ..insert(video)
+          ..insert('\n'),
+      );
+      expectDelta(
+        '<ul><li>$iframe</li></ul>',
+        Delta()
+          ..insert(video)
+          ..insert('\n', {'list': 'bullet'})
+          ..insert('\n'),
+      );
+    });
+
+    test('A line break right after them ends their line', () {
+      // The HTML of `vsc_quill_delta_to_html` for these Deltas
+      expectDelta(
+        '$iframe<p><br/></p>',
+        Delta()
+          ..insert(video)
+          ..insert('\n'),
+      );
+      expectDelta(
+        '<p>A</p>$iframe<p><br/>B</p>',
+        Delta()
+          ..insert('A\n')
+          ..insert(video)
+          ..insert('\nB\n'),
+      );
+      expectDelta(
+        '$iframe<p class="ql-align-center"><br/></p><p>B</p>',
+        Delta()
+          ..insert(video)
+          ..insert('\n', {'align': 'center'})
+          ..insert('B\n'),
+      );
+    });
+
+    test('Keep their alignment', () {
+      for (final html in [
+        iframe.replaceFirst('ql-video', 'ql-video ql-align-center'),
+        '<p style="text-align: center">$iframe</p>',
+      ]) {
+        expectDelta(
+          '$html<p>B</p>',
+          Delta()
+            ..insert(video)
+            ..insert('\n', {'align': 'center'})
+            ..insert('B\n'),
+        );
+      }
+    });
+
+    test('Other iframes are ignored', () {
+      expectDelta(
+        '<p>A</p><iframe src="https://v"></iframe><p>B</p>',
+        Delta()..insert('A\nB\n'),
+      );
+    });
+
+    test('Can be matched by a custom block', () {
+      expectDelta(
+        '<p>A</p>$iframe<p>B</p>',
+        Delta()..insert('A\nC\nB\n'),
+        converter: HtmlToDelta(customBlocks: [_ClassBlock('ql-video', 'C')]),
+      );
+    });
+  });
+
   group('Classes of the HTML of Quill', () {
     const code = {'code-block': true};
 

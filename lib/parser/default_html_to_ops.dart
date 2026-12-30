@@ -178,6 +178,19 @@ class DefaultHtmlToOperations extends HtmlOperations {
     Delta line = Delta();
     bool isBlankLine = true;
     bool hasBlock = false;
+    bool isAfterVideo = false;
+    void insertLines(List<Operation> ops) {
+      // A line break right after a video ends its line, like in the Delta of Quill
+      final Object? start = ops.first.data;
+      if (!isAfterVideo || start is! String || !start.startsWith('\n')) {
+        _startNewLine(delta);
+      }
+      isAfterVideo = false;
+      for (final op in ops) {
+        delta.insert(op.data, op.attributes);
+      }
+    }
+
     void endLine() {
       List<Operation> ops = line.toList();
       if (hasLineStyle) {
@@ -185,10 +198,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
       } else if (hasBlock && ops.every(_isOnlySpaces)) {
         ops = [];
       }
-      if (ops.isNotEmpty) _startNewLine(delta);
-      for (final op in ops) {
-        delta.insert(op.data, op.attributes);
-      }
+      if (ops.isNotEmpty) insertLines(ops);
       line = Delta();
       isBlankLine = true;
     }
@@ -218,10 +228,8 @@ class DefaultHtmlToOperations extends HtmlOperations {
         ops = [if (node.isParagraph) Operation.insert('\n')];
       }
       if (ops.isEmpty) continue;
-      _startNewLine(delta);
-      for (final op in ops) {
-        delta.insert(op.data, op.attributes);
-      }
+      insertLines(ops);
+      isAfterVideo = isQuillVideo(node);
       if (!_endsWithNewLine(ops.last) &&
           (customOps != null || node.isParagraph || hasLineStyle)) {
         delta.insert('\n');
@@ -477,7 +485,8 @@ class DefaultHtmlToOperations extends HtmlOperations {
       element.isHeader ||
       element.isBlockquote ||
       element.isCodeBlock ||
-      element.isTable;
+      element.isTable ||
+      isQuillVideo(element);
 
   void _startNewLine(Delta delta, [Map<String, dynamic>? attributes]) {
     if (_isAtLineStart(delta)) return;
@@ -547,8 +556,11 @@ class DefaultHtmlToOperations extends HtmlOperations {
         ?.attributes['src'];
     if (src != null && src.isNotEmpty ||
         sourceSrc != null && sourceSrc.isNotEmpty) {
+      final Map<String, dynamic> format =
+          isQuillVideo(element) ? _styleOf(element).line : const {};
       return [
-        Operation.insert({'video': src ?? sourceSrc})
+        Operation.insert({'video': src ?? sourceSrc}),
+        if (format.isNotEmpty) Operation.insert('\n', format),
       ];
     }
     return [];

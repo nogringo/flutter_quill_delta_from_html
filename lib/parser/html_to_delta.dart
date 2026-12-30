@@ -1,6 +1,7 @@
 import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter_quill_delta_from_html/flutter_quill_delta_from_html.dart';
 import 'package:flutter_quill_delta_from_html/parser/default_html_to_ops.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/quill_classes.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/source_line_breaks.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as dparser;
@@ -182,12 +183,16 @@ class HtmlToDelta {
     bool transformTableAsEmbed,
   ) {
     bool isAfterBlock = false;
+    bool isAfterVideo = false;
     for (int i = 0; i < nodes.length; i++) {
       final dom.Node node = nodes[i];
       if (isAfterBlock && _isInterchangeNewLine(node)) continue;
       final dom.Node? nextNode = nodes.elementAtOrNull(i + 1);
       final bool shouldInsertNewLine = _shouldInsertNewLineAfter(node);
-      final bool nextIsBlock = _isNextABlock(nextNode, shouldInsertNewLine);
+      final bool isVideo =
+          isBlockValidator == null && node is dom.Element && isQuillVideo(node);
+      final bool nextIsBlock =
+          !isVideo && _isNextABlock(nextNode, shouldInsertNewLine);
 
       final List<Operation>? customOperations =
           _customBlockToOperation(node, delta, nextIsBlock);
@@ -208,6 +213,9 @@ class HtmlToDelta {
               : start is Map && start.containsKey('formula'));
       if (isAfterBlock && startsNewLine) _endLine(delta);
 
+      // A line break right after a video ends its line, like in the Delta of Quill
+      if (isAfterVideo && start != null && start != '\n') _endLine(delta);
+
       for (final op in operations) {
         delta.insert(op.data, op.attributes);
       }
@@ -216,7 +224,9 @@ class HtmlToDelta {
       }
       if (nextIsBlock) _endLine(delta);
 
-      isAfterBlock = _endsWithBlock(node) || isAfterBlock && start == null;
+      isAfterBlock =
+          !isVideo && (_endsWithBlock(node) || isAfterBlock && start == null);
+      isAfterVideo = isVideo || isAfterVideo && start == null;
     }
   }
 
