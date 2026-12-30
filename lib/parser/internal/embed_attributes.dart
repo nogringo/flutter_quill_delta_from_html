@@ -1,31 +1,37 @@
 import 'package:flutter_quill_delta_from_html/parser/html_utils.dart';
 import 'package:html/dom.dart' as dom;
 
-/// The Delta attributes of [element], an `<img>`, or null if it has none.
-Map<String, dynamic>? imageAttributesOf(dom.Element element) {
+const List<String> _size = ['width', 'height'];
+
+/// The Delta attributes of [element], an `<img>` in this [link], or null if it
+/// has none.
+Map<String, dynamic>? imageAttributesOf(dom.Element element, {String? link}) {
   final String style = element.attributes['style'] ?? '';
   final Map<String, dynamic> properties =
       parseImageStyleAttribute(style, element.attributes['align'] ?? '');
   final Map<String, dynamic> attributes = {
+    ..._valuesOf(element, const ['alt']),
     // Like in browsers, the size in the style wins
-    for (final entry in _sizeOf(element).entries)
+    for (final entry in _valuesOf(element, _size).entries)
       if (!properties.containsKey(entry.key)) entry.key: entry.value,
     if (style.isNotEmpty)
       'style': properties.entries
           .map((entry) => '${entry.key}:${entry.value}')
           .join(';'),
+    if (link != null) 'link': link,
   };
   return attributes.isEmpty ? null : attributes;
 }
 
 /// The Delta attributes of [element], a video, or null if it has none.
 Map<String, dynamic>? videoAttributesOf(dom.Element element) {
-  final Map<String, dynamic> size = _sizeOf(element);
+  final Map<String, dynamic> size = _valuesOf(element, _size);
   return size.isEmpty ? null : size;
 }
 
-Map<String, dynamic> _sizeOf(dom.Element element) => {
-      for (final name in const ['width', 'height'])
+/// The HTML attributes of [element] with these [names], without the empty ones.
+Map<String, dynamic> _valuesOf(dom.Element element, List<String> names) => {
+      for (final name in names)
         if (element.attributes[name] case final value?
             when value.trim().isNotEmpty)
           name: value,

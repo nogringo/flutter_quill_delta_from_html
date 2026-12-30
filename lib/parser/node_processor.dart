@@ -95,7 +95,10 @@ void processNode(
     if (node.isImg) {
       final String src = node.attributes['src'] ?? '';
       if (src.isNotEmpty) {
-        delta.insert({'image': src}, imageAttributesOf(node));
+        delta.insert(
+          {'image': src},
+          imageAttributesOf(node, link: newAttributes['link']),
+        );
       }
     }
 

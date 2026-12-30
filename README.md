@@ -29,7 +29,7 @@ This is a **Dart** package that converts **HTML** input into Quill **Delta** for
         <a>: Hyperlinks with support for the href attribute
 
     <!--Images-->
-        <img>: Images with support for the src, width, height, align, and styles
+        <img>: Images with support for the src, alt, width, height, align, styles, and the link around them
 
     <!--div-->
         <div>: HTML tag containers
