@@ -31,6 +31,10 @@ void removeDisabledFormats(
     }
 
     switch (property) {
+      case 'text-align':
+        if (value == 'start') attributes.remove('align');
+      case 'direction':
+        if (value == 'ltr') attributes.remove('direction');
       case 'font-size':
         if (value == 'medium') attributes.remove('size');
       case 'font-weight':

@@ -93,20 +93,11 @@ class BlockStyle {
       if (href != null) attributes['link'] = href;
     }
 
+    if (element.getSafeAttribute('dir').toLowerCase() case 'ltr' || 'auto') {
+      attributes.remove('direction');
+    }
     final String style = styleOf(element);
     removeDisabledFormats(attributes, style, inherited: inherited);
-    if (element.attributes.containsKey('dir')) attributes.remove('direction');
-    // Some values have no attribute, like `font-weight: normal`, but still
-    // replace the inherited one
-    for (final declaration in declarationsOf(style)) {
-      final List<String> parts = declaration.split(':');
-      final String? name = inheritedProperties[parts[0].trim()];
-      if (parts.length != 2 || name == null) continue;
-      attributes.remove(name);
-      if (parts[1].trim() == 'inherit' && inherited.containsKey(name)) {
-        attributes[name] = inherited[name];
-      }
-    }
 
     final Map<String, dynamic> own = parseStyleAttribute(
       element.localName!,

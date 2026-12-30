@@ -81,15 +81,11 @@ Map<String, dynamic> parseStyleAttribute(
             // In flutter_quill, `right` is the end of the line in both directions:
             // https://github.com/singerdmx/flutter-quill/issues/2205
             attributes['align'] = 'right';
-          } else if (value == 'start') {
-            attributes.remove('align');
           }
           break;
         case 'direction':
           if (value == 'rtl') {
             attributes['direction'] = value;
-          } else if (value == 'ltr') {
-            attributes.remove('direction');
           }
           break;
         case 'color':

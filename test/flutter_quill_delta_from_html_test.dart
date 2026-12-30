@@ -3712,6 +3712,61 @@ void main() {
       );
     });
 
+    test('Is not replaced by the invalid values of the blocks inside', () {
+      for (final style in [
+        'color:#ff0000',
+        'direction:rtl',
+        'font-size:20px',
+        'font-style:italic',
+        'font-weight:bold',
+        'text-align:center',
+      ]) {
+        final String property = style.split(':').first;
+        for (final value in ['invalid', 'var(--a)', '']) {
+          expectDelta(
+            '<div style="$style"><p style="$property:$value">A</p></div>',
+            HtmlToDelta().convert('<div style="$style"><p>A</p></div>'),
+          );
+        }
+      }
+      for (final dir in ['invalid', '']) {
+        expectDelta(
+          '<div dir="rtl"><p dir="$dir">A</p></div>',
+          HtmlToDelta().convert('<div dir="rtl"><p>A</p></div>'),
+        );
+      }
+      expectDelta(
+        '<center style="text-align:invalid">A</center>',
+        HtmlToDelta().convert('<center>A</center>'),
+      );
+    });
+
+    test('Is replaced by the values without an attribute', () {
+      for (final (style, value) in [
+        ('color:#ff0000', 'initial'),
+        ('direction:rtl', 'ltr'),
+        ('font-size:20px', 'medium'),
+        ('font-style:italic', 'normal'),
+        ('font-weight:bold', '400'),
+        ('font-weight:bold', 'lighter'),
+        ('font-weight:bold', 'normal'),
+        ('font-weight:bold', 'normal;font-weight:invalid'),
+        ('text-align:center', 'start'),
+      ]) {
+        final String property = style.split(':').first;
+        expectDelta(
+          '<div style="$style"><p style="$property:$value">A</p></div>',
+          HtmlToDelta().convert('<p>A</p>'),
+        );
+      }
+      for (final dir in ['ltr', 'LTR', 'auto']) {
+        expectDelta(
+          '<div dir="rtl"><p dir="$dir">A</p></div>',
+          HtmlToDelta().convert('<p>A</p>'),
+        );
+      }
+    });
+
     test('Does not pass the background and the padding to the blocks inside',
         () {
       expectDelta(
