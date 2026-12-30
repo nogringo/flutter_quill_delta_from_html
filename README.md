@@ -46,6 +46,9 @@ This is a **Dart** package that converts **HTML** input into Quill **Delta** for
         <video>: Videos with support for the src, width, height, and styles
         <iframe class="ql-video">: Videos of Quill, with support for the src, width, height, and styles
 
+    <!--Formulas-->
+        <math>: MathML, converted to TeX unless its TeX source comes with it, like in the HTML of KaTeX
+
     <!--Blockquotes-->
         <blockquote>: Block quotations
 

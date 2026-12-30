@@ -5205,6 +5205,202 @@ void main() {
       }
     });
   });
+
+  group('MathML', () {
+    void expectDelta(String html, Delta expected, {HtmlToDelta? converter}) =>
+        expect(
+          (converter ?? HtmlToDelta()).convert(html),
+          expected..insert('\n'),
+          reason: html,
+        );
+
+    void expectFormulas(Map<String, String> cases) =>
+        cases.forEach((mathMl, tex) {
+          expectDelta(
+            '<p><math>$mathMl</math></p>',
+            Delta()..insert({'formula': tex}),
+          );
+        });
+
+    const square = '<math><msup><mi>a</mi><mn>2</mn></msup></math>';
+    const formula = {'formula': 'a^{2}'};
+
+    test('Is an embed in a line of text', () {
+      for (final line in [
+        '<p>a $square b</p>',
+        'a $square b',
+        '<p>a\n$square\nb</p>',
+        '<div>a $square b</div>',
+      ]) {
+        expectDelta(
+          line,
+          Delta()
+            ..insert('a ')
+            ..insert(formula)
+            ..insert(' b'),
+        );
+      }
+      expectDelta(
+        '<ul><li>$square</li></ul>',
+        Delta()
+          ..insert(formula)
+          ..insert('\n', {'list': 'bullet'}),
+      );
+      expectDelta(
+        '<p>A</p>$square<p>B</p>',
+        Delta()
+          ..insert('A\n')
+          ..insert(formula)
+          ..insert('\nB'),
+      );
+      expectDelta('<b>$square</b>', Delta()..insert(formula, {'bold': true}));
+    });
+
+    test('Uses the TeX source that comes with it', () {
+      expectFormulas({
+        '<semantics><mi>x</mi><annotation encoding="application/x-tex"> \\frac12 a&lt;b\n</annotation></semantics>':
+            r'\frac12 a<b',
+        '<semantics><mi>x</mi><annotation encoding="LaTeX">y</annotation></semantics>':
+            'y',
+        '<semantics><mi>x</mi><annotation encoding="text/plain">y</annotation></semantics>':
+            'x',
+        '<semantics><mi>x</mi><annotation encoding="application/x-tex"></annotation></semantics>':
+            'x',
+        'e=mc^2': 'e=mc^2',
+      });
+    });
+
+    test('Is not repeated by its drawing', () {
+      for (final html in [
+        // KaTeX
+        '<span class="katex"><span class="katex-mathml">$square</span><span class="katex-html" aria-hidden="true"><span>a</span><span>2</span></span></span>',
+        // MathJax 2
+        '<span class="MathJax"><nobr aria-hidden="true">a2</nobr><span>$square</span></span><script type="math/tex">a^2</script>',
+        // MathJax 3
+        '<mjx-container><mjx-math aria-hidden="true">a2</mjx-math><mjx-assistive-mml>$square</mjx-assistive-mml></mjx-container>',
+        // MediaWiki
+        '<span><span style="display: none">$square</span><img src="a.svg" aria-hidden="true"></span>',
+      ]) {
+        for (final line in ['<p>x\n$html\ny</p>', 'x $html y']) {
+          expectDelta(
+            line,
+            Delta()
+              ..insert('x ')
+              ..insert(formula)
+              ..insert(' y'),
+          );
+        }
+      }
+      expectDelta(
+        '<p>x $square <i aria-hidden="true">y</i></p>',
+        Delta()
+          ..insert('x ')
+          ..insert(formula)
+          ..insert(' ')
+          ..insert('y', {'italic': true}),
+      );
+    });
+
+    test('Scripts, fractions and roots', () {
+      expectFormulas({
+        '<mfrac><mn>1</mn><mn>2</mn></mfrac>': r'\frac{1}{2}',
+        '<msub><mi>x</mi><mi>i</mi></msub>': 'x_{i}',
+        '<msubsup><mi>x</mi><mn>1</mn><mn>2</mn></msubsup>': 'x_{1}^{2}',
+        '<msup><msup><mi>x</mi><mn>2</mn></msup><mn>3</mn></msup>':
+            '{x^{2}}^{3}',
+        '<msup><mrow><mi>a</mi><mo>+</mo><mi>b</mi></mrow><mn>2</mn></msup>':
+            '{a+b}^{2}',
+        '<msup><mrow></mrow><mn>2</mn></msup>': '{}^{2}',
+        '<msup><mi>f</mi><mo>′</mo></msup>': "f'",
+        '<msup><mi>x</mi><mn>2</mn></msup><mo>′</mo>': "x^{2}{}'",
+        '<msqrt><mi>x</mi><mo>+</mo><mn>1</mn></msqrt>': r'\sqrt{x+1}',
+        '<mroot><mi>x</mi><mn>3</mn></mroot>': r'\sqrt[{3}]{x}',
+        '<mmultiscripts><mi>C</mi><mprescripts/><mn>6</mn><mn>14</mn></mmultiscripts>':
+            '{}_{6}^{14}C',
+        '<mmultiscripts><mi>R</mi><none/><mi>a</mi><mi>b</mi><none/></mmultiscripts>':
+            'R^{a}{}_{b}',
+        // Without the expected number of children
+        '<mfrac><mn>1</mn></mfrac>': '1',
+        '<mmultiscripts><mprescripts/></mmultiscripts><mi>x</mi>': 'x',
+      });
+    });
+
+    test('Limits and accents', () {
+      expectFormulas({
+        '<munderover><mo>∑</mo><mi>i</mi><mi>n</mi></munderover>': '∑_{i}^{n}',
+        '<munder><mi>lim</mi><mi>x</mi></munder><mi>f</mi>': r'\lim_{x}f',
+        '<munder><mi>x</mi><mi>y</mi></munder>': r'\underset{y}{x}',
+        '<mover><mo>=</mo><mo>!</mo></mover>': r'\overset{!}{=}',
+        '<mover><mi>x</mi><mo>^</mo></mover>': r'\hat{x}',
+        '<mover><mi>x</mi><mo>\u0302</mo></mover>': r'\hat{x}',
+        '<mover><mrow><mi>A</mi><mi>B</mi></mrow><mo>→</mo></mover>':
+            r'\overrightarrow{AB}',
+        '<munder><munder><mi>x</mi><mo>⏟</mo></munder><mi>n</mi></munder>':
+            r'\underbrace{x}_{n}',
+      });
+    });
+
+    test('Delimiters grow with their content', () {
+      const half = '<mfrac><mn>1</mn><mn>2</mn></mfrac>';
+      const table =
+          '<mtable><mtr><mtd><mi>a</mi></mtd><mtd><mi>b</mi></mtd></mtr><mtr><mtd><mo>[</mo></mtd><mtd><mi>d</mi></mtd></mtr></mtable>';
+
+      expectFormulas({
+        '<mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo>': 'f(x)',
+        '<mi>f</mi><mo>(</mo>$half<mo>)</mo>': r'f\left(\frac{1}{2}\right)',
+        '<mo>|</mo>$half<mo>|</mo>': r'\left|\frac{1}{2}\right|',
+        '<mo stretchy="false">(</mo>$half<mo>)</mo>': r'(\frac{1}{2})',
+        '<mo>{</mo>$half<mo>)</mo>': r'\left\{\frac{1}{2}\right)',
+        '<mo>(</mo>$half': r'(\frac{1}{2}',
+        '<mo>(</mo><mfrac linethickness="0"><mi>n</mi><mi>k</mi></mfrac><mo>)</mo>':
+            r'\binom{n}{k}',
+        '<mo>[</mo>$table<mo>]</mo>':
+            r'\left[\begin{matrix}a & b \\ {}[ & d\end{matrix}\right]',
+        '<mo>{</mo>$table': r'\begin{cases}a & b \\ {}[ & d\end{cases}',
+        '<mfenced open="[" close=""><mi>a</mi><mi>b</mi></mfenced>':
+            r'\left[a,b\right.',
+      });
+    });
+
+    test('Names, symbols and text', () {
+      expectFormulas({
+        '<mi>sin</mi><mo>\u2061</mo><mi>x</mi>': r'\sin x',
+        '<mi>speed</mi>': r'\mathrm{speed}',
+        '<mi mathvariant="normal">d</mi><mi>x</mi>': r'\mathrm{d}x',
+        '<mi mathvariant="double-struck">R</mi>': r'\mathbb{R}',
+        // Without their command, `flutter_math_fork` shows a plain letter
+        '<mi>ℝ</mi><mi>𝐀</mi><mi>𝜶</mi><mn>𝟏</mn><mi>𝑥</mi>':
+            r'\mathbb{R}\mathbf{A}\boldsymbol{α}\mathbf{1}x',
+        '<mi>α</mi><mo>≤</mo><mi>x</mi>': 'α≤x',
+        '<mi>x</mi><mo>∈\u0338</mo><mi>A</mi>': r'x\not ∈A',
+        '<mi>a</mi><mo>−</mo><mi>b</mi><mo>∘</mo><mi>c</mi>': r'a-b\circ c',
+        '<mn>1,000</mn><mo>%</mo>': r'1{,}000\%',
+        '<mtext> if&nbsp;a_b </mtext>': r'\text{if~a\_b}',
+        '<mi>a</mi><mspace width="1em"/><mi>b</mi>': r'a\hspace{1em}b',
+        '\n  <mi>\n a \n</mi>\n <!-- c --> <mo>+</mo>\n <mi>b</mi>\n': 'a+b',
+      });
+    });
+
+    test('Is ignored without a content', () {
+      expectDelta(
+        '<p>a<math></math><math><mrow></mrow></math>b</p>',
+        Delta()..insert('ab'),
+      );
+    });
+
+    test('Can be matched by a custom block', () {
+      for (final html in [
+        '<math class="m"><mi>x</mi></math>',
+        '<p><math class="m"><mi>x</mi></math></p>',
+      ]) {
+        expectDelta(
+          html,
+          Delta()..insert('B'),
+          converter: HtmlToDelta(customBlocks: [_ClassBlock('m', 'B')]),
+        );
+      }
+    });
+  });
 }
 
 /// The line height of each line that has one.

@@ -4,6 +4,7 @@ import 'package:flutter_quill_delta_from_html/parser/internal/block_style.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/disabled_formats.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/element_style.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/embed_attributes.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/mathml.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/quill_classes.dart';
 import 'package:html/dom.dart' as dom;
 
@@ -60,6 +61,8 @@ void processNode(
       return;
     }
 
+    if (isFormulaDrawing(node)) return;
+
     if (node.isLink && losesBlockColor(node)) newAttributes.remove('color');
 
     // Handle the style of the tag, which wins over the inherited one
@@ -81,7 +84,7 @@ void processNode(
       newAttributes.remove('indent');
     }
 
-    // Handle the formulas of Quill
+    // Handle the formulas of Quill and the <math> tags
     final String? formula = formulaOf(node);
     if (formula != null) {
       if (formula.isNotEmpty) {

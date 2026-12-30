@@ -1,6 +1,7 @@
 import 'package:flutter_quill_delta_from_html/parser/custom_html_part.dart';
 import 'package:flutter_quill_delta_from_html/parser/extensions/node_ext.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/block_tags.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/mathml.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/quill_classes.dart';
 import 'package:html/dom.dart' as dom;
 
@@ -100,7 +101,7 @@ class SourceLineBreaksCollapser {
       _position = _Position.afterContent;
     } else if (formulaOf(element) != null) {
       _continueLine();
-    } else {
+    } else if (!isFormulaDrawing(element)) {
       _visitChildren(element);
     }
   }

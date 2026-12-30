@@ -1,4 +1,5 @@
 import 'package:flutter_quill_delta_from_html/parser/internal/font_tag.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/mathml.dart';
 import 'package:html/dom.dart' as dom;
 
 final RegExp _formatClass =
@@ -29,11 +30,13 @@ String _declarationOf(String format, String value) => switch (format) {
       _ => 'font-size: ${_sizes[value] ?? value}',
     };
 
-/// The formula that Quill shows in [element], or null if it is not one.
+/// The TeX of [element], a formula of Quill or a `<math>`, or null if it is
+/// neither.
 ///
 /// `vsc_quill_delta_to_html` has no `data-value`, only the text, with its line
 /// breaks as `<br>` tags.
 String? formulaOf(dom.Element element) {
+  if (element.localName == 'math') return mathToTex(element);
   if (element.localName != 'span' || !element.classes.contains('ql-formula')) {
     return null;
   }
