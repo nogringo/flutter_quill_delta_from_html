@@ -816,6 +816,105 @@ void main() {
       });
     });
 
+    test('all resets every property', () {
+      const red = {'color': '#ff0000'};
+      const bold = {'bold': true};
+      final cases = <String, Map<String, dynamic>?>{
+        for (final keyword in ['inherit', 'initial', 'unset', 'Unset']) ...{
+          '<p><b style="all:$keyword">A</b></p>': null,
+          '<b style="all:$keyword">A</b>': null,
+          '<p><i style="all:$keyword">A</i></p>': null,
+          '<p><u style="all:$keyword">A</u></p>': null,
+          '<p><s style="all:$keyword">A</s></p>': null,
+          '<p><sub style="all:$keyword">A</sub></p>': null,
+          '<p><sup><sub style="all:$keyword">A</sub></sup></p>': {
+            'script': 'super',
+          },
+          '<p><u><span style="all:$keyword">A</span></u></p>': {
+            'underline': true,
+          },
+          '<p style="color:#ff0000"><b style="all:$keyword">A</b></p>':
+              keyword == 'initial' ? null : red,
+        },
+        for (final keyword in ['inherit', 'initial', 'unset', 'revert']) ...{
+          '<p><span style="color:#ff0000;font:italic bold 20px Arial;'
+              'background:#00ff00;text-decoration:underline;all:$keyword">A'
+              '</span></p>': null,
+          '<p style="color:#ff0000;all:$keyword">A</p>': null,
+          '<p><font color="red" style="all:$keyword">A</font></p>': null,
+          '<p><span style="all:$keyword;color:#ff0000">A</span></p>': red,
+          '<p><span style="color:#ff0000 !important;all:$keyword">A</span></p>':
+              red,
+          '<p><span style="all:$keyword !important;color:#ff0000">A</span></p>':
+              null,
+        },
+        '<p><b style="font-weight:normal;all:revert">A</b></p>': bold,
+        '<p><u style="text-decoration:none;all:revert">A</u></p>': {
+          'underline': true,
+        },
+        '<p><sub style="all:revert">A</sub></p>': {'script': 'sub'},
+        '<p><b style="all:normal">A</b></p>': bold,
+      };
+
+      cases.forEach((html, attributes) {
+        final operation = HtmlToDelta().convert(html).first;
+        expect(operation.data.toString().trim(), 'A', reason: html);
+        expect(operation.attributes, attributes, reason: html);
+      });
+    });
+
+    test('all on blocks, links and images', () {
+      const cases = {
+        '<div style="text-align:center"><p style="text-align:right;all:unset">A'
+            '</p></div>': '<div style="text-align:center"><p>A</p></div>',
+        '<div style="text-align:center"><p style="all:initial">A</p></div>':
+            '<p>A</p>',
+        '<p style="padding-left:3em;line-height:2;all:unset">A</p>': '<p>A</p>',
+        '<p align="center" style="all:unset">A</p>': '<p>A</p>',
+        '<p style="direction:rtl;all:unset">A</p>':
+            '<p style="direction:rtl">A</p>',
+        '<p dir="rtl" style="all:initial">A</p>': '<p dir="rtl">A</p>',
+        '<p style="color:red"><a href="l" style="all:unset">A</a></p>':
+            '<p style="color:red"><a href="l" style="color:inherit">A</a></p>',
+        '<p style="color:red"><a href="l" style="all:revert">A</a></p>':
+            '<p><a href="l">A</a></p>',
+        '<img src="a.png" width="50" style="all:unset">': '<img src="a.png">',
+        '<img src="a.png" width="50" style="width:initial">':
+            '<img src="a.png">',
+        '<img src="a.png" style="width:50px;margin:5px;all:revert">':
+            '<img src="a.png">',
+        '<img src="a.png" style="all:unset;width:50px">':
+            '<img src="a.png" style="width:50px">',
+      };
+
+      cases.forEach((html, sameAs) {
+        expect(
+          HtmlToDelta().convert(html),
+          HtmlToDelta().convert(sameAs),
+          reason: html,
+        );
+      });
+    });
+
+    test('text-decoration and text-decoration-line replace each other', () {
+      const cases = <String, Map<String, dynamic>?>{
+        '<p><span style="text-decoration:underline;text-decoration-line:revert">'
+            'A</span></p>': null,
+        '<p><u style="text-decoration:none;text-decoration-line:revert">A</u>'
+            '</p>': {'underline': true},
+        '<p><u style="text-decoration-line:none;text-decoration:revert">A</u>'
+            '</p>': {'underline': true},
+      };
+
+      cases.forEach((html, attributes) {
+        expect(
+          HtmlToDelta().convert(html).first.attributes,
+          attributes,
+          reason: html,
+        );
+      });
+    });
+
     test('Keywords of font-size', () {
       const cases = <String, Map<String, dynamic>?>{
         'font-size:xx-small': {'size': 'small'},
