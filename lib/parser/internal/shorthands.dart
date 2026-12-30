@@ -1,4 +1,5 @@
 import 'package:flutter_quill_delta_from_html/parser/colors.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/css_wide_keywords.dart';
 
 // A word, or a function like `url(a.png)`, which can contain other functions
 final RegExp _backgroundPart =
@@ -48,17 +49,20 @@ List<String> _backgroundLonghands(String value) {
   };
 }
 
-bool _isKeywordWithoutColor(String part) =>
-    const {'none', 'transparent', 'inherit'}.contains(part.toLowerCase());
+bool _isKeywordWithoutColor(String part) => const {
+      'none',
+      'transparent',
+      ...cssWideKeywords
+    }.contains(part.toLowerCase());
 
 List<String> _fontLonghands(String value) {
-  if (value.toLowerCase() == 'inherit') {
-    return const [
-      'font-style:inherit',
-      'font-weight:inherit',
-      'font-size:inherit',
-      'line-height:inherit',
-      'font-family:inherit',
+  if (cssWideKeywords.contains(value.toLowerCase())) {
+    return [
+      'font-style:$value',
+      'font-weight:$value',
+      'font-size:$value',
+      'line-height:$value',
+      'font-family:$value',
     ];
   }
   final RegExpMatch? font = _font.firstMatch(value);

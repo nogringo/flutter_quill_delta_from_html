@@ -708,6 +708,114 @@ void main() {
       );
     });
 
+    test('initial, unset and revert', () {
+      const styles = {
+        'color:#ff0000': {'color': '#ff0000'},
+        'font-family:Arial': {'font': 'Arial'},
+        'font-size:20px': {'size': '20'},
+        'font-weight:bold': {'bold': true},
+        'font-style:italic': {'italic': true},
+        'font:italic bold 20px Arial': {
+          'italic': true,
+          'bold': true,
+          'size': '20',
+          'font': 'Arial',
+        },
+        // Browsers show the ones of the parent behind the text
+        'background-color:#ff0000': {'background': '#ff0000'},
+        'background:#ff0000': {'background': '#ff0000'},
+        'text-decoration:underline': {'underline': true},
+        'text-decoration-line:line-through': {'strike': true},
+      };
+      const bold = {'bold': true};
+      final cases = <String, Map<String, dynamic>?>{
+        '<p><b style="font-weight:initial">A</b></p>': null,
+        '<p><b style="font-weight:unset">A</b></p>': null,
+        '<p><b style="font-weight:revert">A</b></p>': bold,
+        '<p><b style="font-weight:normal;font-weight:revert">A</b></p>': bold,
+        '<b style="font-weight:normal;font-weight:revert">A</b>': bold,
+        '<p><b><b style="font-weight:unset">A</b></b></p>': bold,
+        '<p><i style="font-style:unset">A</i></p>': null,
+        '<p><u style="text-decoration:unset">A</u></p>': null,
+        '<p><u style="text-decoration:none;text-decoration:revert">A</u></p>': {
+          'underline': true,
+        },
+        '<p><font color="red" style="color:revert">A</font></p>': null,
+        '<p><span style="font-family:Unset">A</span></p>': null,
+        '<p><span style="font-family:\'initial\'">A</span></p>': {
+          'font': "'initial'",
+        },
+        '<p><span style="color:red !important;color:revert">A</span></p>': {
+          'color': '#ff0000',
+        },
+        '<p><span style="color:unset !important;color:red">A</span></p>': null,
+      };
+      styles.forEach((style, attributes) {
+        final property = style.split(':').first;
+        final isInherited =
+            !property.startsWith('background') && !property.startsWith('text');
+        for (final keyword in ['initial', 'unset', 'revert', 'revert-layer']) {
+          final reset = '$property:$keyword';
+          cases.addAll({
+            '<p><span style="$reset">A</span></p>': null,
+            '<p><span style="$style;$reset">A</span></p>': null,
+            '<span style="$style;$reset">A</span>': null,
+            '<p style="$style;$reset">A</p>': null,
+            '<p><span style="$reset;$style">A</span></p>': attributes,
+            '<p style="$style"><span style="$reset">A</span></p>':
+                keyword == 'initial' && isInherited ? null : attributes,
+            '<p><span style="$style"><span style="$reset">A</span></span></p>':
+                keyword == 'initial' && isInherited ? null : attributes,
+          });
+        }
+      });
+
+      cases.forEach((html, attributes) {
+        final operation = HtmlToDelta().convert(html).first;
+        expect(operation.data.toString().trim(), 'A', reason: html);
+        expect(operation.attributes, attributes, reason: html);
+      });
+    });
+
+    test('initial, unset and revert on blocks', () {
+      const styles = {
+        'color:#ff0000': 'color:#0000ff',
+        'font-weight:bold': 'font-weight:normal',
+        'direction:rtl': 'direction:ltr',
+        'line-height:2': 'line-height:1',
+        'text-align:center': 'text-align:right',
+      };
+      final cases = {
+        for (final MapEntry(key: style, value: other) in styles.entries)
+          for (final keyword in ['initial', 'unset', 'revert'])
+            '<div style="$style"><p style="$other;${other.split(':').first}'
+                    ':$keyword">A</p></div>':
+                keyword == 'initial'
+                    ? '<p>A</p>'
+                    : '<div style="$style"><p>A</p></div>',
+        for (final keyword in ['initial', 'unset', 'revert']) ...{
+          '<p style="padding-left:3em;padding-left:$keyword">A</p>': '<p>A</p>',
+          '<p style="line-height:$keyword">A</p>': '<p>A</p>',
+        },
+        '<p align="center" style="text-align:unset">A</p>': '<p>A</p>',
+        '<center style="text-align:initial">A</center>': '<p>A</p>',
+        '<center style="text-align:right;text-align:revert">A</center>':
+            '<center>A</center>',
+        '<p style="color:red"><a href="l" style="color:unset">A</a></p>':
+            '<p style="color:red"><a href="l" style="color:inherit">A</a></p>',
+        '<p style="color:red"><a href="l" style="color:revert">A</a></p>':
+            '<p><a href="l">A</a></p>',
+      };
+
+      cases.forEach((html, sameAs) {
+        expect(
+          HtmlToDelta().convert(html),
+          HtmlToDelta().convert(sameAs),
+          reason: html,
+        );
+      });
+    });
+
     test('Keywords of font-size', () {
       const cases = <String, Map<String, dynamic>?>{
         'font-size:xx-small': {'size': 'small'},

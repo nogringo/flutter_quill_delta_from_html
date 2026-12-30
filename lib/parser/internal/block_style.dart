@@ -1,26 +1,15 @@
 import 'package:flutter_quill_delta_from_html/parser/extensions/node_ext.dart';
 import 'package:flutter_quill_delta_from_html/parser/html_utils.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/block_tags.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/css_wide_keywords.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/disabled_formats.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/quill_classes.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/style_declarations.dart';
 import 'package:flutter_quill_delta_from_html/parser/typedef/typedefs.dart';
 import 'package:html/dom.dart' as dom;
 
-/// CSS properties that a block takes from its parent, with their attribute.
-const Map<String, String> _inheritedProperties = {
-  'color': 'color',
-  'direction': 'direction',
-  'font-family': 'font',
-  'font-size': 'size',
-  'font-style': 'italic',
-  'font-weight': 'bold',
-  'line-height': 'line-height',
-  'text-align': 'align',
-};
-
 final Set<String> _inheritedAttributes = {
-  ..._inheritedProperties.values,
+  ...inheritedProperties.values,
   'link',
   'script',
   'strike',
@@ -111,7 +100,7 @@ class BlockStyle {
     // replace the inherited one
     for (final declaration in declarationsOf(style)) {
       final List<String> parts = declaration.split(':');
-      final String? name = _inheritedProperties[parts[0].trim()];
+      final String? name = inheritedProperties[parts[0].trim()];
       if (parts.length != 2 || name == null) continue;
       attributes.remove(name);
       if (parts[1].trim() == 'inherit' && inherited.containsKey(name)) {
