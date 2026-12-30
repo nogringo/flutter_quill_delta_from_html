@@ -400,9 +400,6 @@ void main() {
         'line-height: normal': 1.15,
         'line-height: 150%': 1.5,
         'line-height: 1.2em': 1.15,
-        'line-height: 1.5rem': 1.5,
-        'line-height: 24px': 1.5,
-        'line-height: 18pt': 1.5,
         'line-height: 1.5px': 1.5,
         'font-size: 12px; line-height: 24px': 2.0,
         'line-height: 24px; font-size: 12px': 2.0,
@@ -422,6 +419,87 @@ void main() {
           expect(delta.first.attributes?['line-height'], isNull, reason: style);
           expect(lineEnd.attributes?['line-height'], lineHeight, reason: style);
         }
+      });
+    });
+
+    test('Line height in absolute units, with the font size of the element',
+        () {
+      const cases = {
+        '<p style="line-height:24px">A</p>': 1.5,
+        '<p style="line-height:18pt">A</p>': 1.5,
+        '<p style="line-height:1.5rem">A</p>': 1.5,
+        '<p style="font-size:32px;line-height:32px">A</p>': 1.0,
+        '<p style="font-size:200%;line-height:32px">A</p>': 1.0,
+        '<p style="font-size:1.5em;line-height:24px">A</p>': 1.0,
+        '<p style="font-size:8px;line-height:16px">A</p>': 2.0,
+        '<h1 style="line-height:32px">A</h1>': 1.0,
+        '<h1 style="line-height:48px">A</h1>': 1.5,
+        '<h1 style="line-height:24pt">A</h1>': 1.0,
+        '<h1 style="line-height:3rem">A</h1>': 1.5,
+        '<h1 style="line-height:1.5px">A</h1>': 1.5,
+        '<h2 style="line-height:24px">A</h2>': 1.0,
+        '<h1 style="font-size:medium;line-height:24px">A</h1>': 1.5,
+        '<h1 style="font-size:inherit;line-height:24px">A</h1>': 1.5,
+      };
+      const inThirtyTwoPixels = {
+        '<p style="line-height:32px">A</p>': 1.0,
+        '<p style="line-height:48px">A</p>': 1.5,
+        '<p style="line-height:3rem">A</p>': 1.5,
+        '<p style="line-height:2">A</p>': 2.0,
+        '<p style="font-size:inherit;line-height:32px">A</p>': 1.0,
+        '<p style="font-size:medium;line-height:32px">A</p>': 2.0,
+        '<p style="line-height:32px;font-size:50%">A</p>': 2.0,
+        '<h1 style="line-height:64px">A</h1>': 1.0,
+      };
+      final all = {
+        ...cases,
+        for (final MapEntry(key: html, value: lineHeight)
+            in inThirtyTwoPixels.entries)
+          '<div style="font-size:32px">$html</div>': lineHeight,
+      };
+      all.forEach((html, lineHeight) {
+        final lineEnd = HtmlToDelta()
+            .convert(html)
+            .toList()
+            .firstWhere((op) => op.data.toString().endsWith('\n'));
+        expect(lineEnd.attributes?['line-height'], lineHeight, reason: html);
+      });
+    });
+
+    test('Line height in absolute units in nested blocks, lists and tables',
+        () {
+      const cases = {
+        '<div style="line-height:32px"><h1>A</h1></div>': 1.0,
+        '<div style="line-height:2rem"><h1>A</h1></div>': 1.0,
+        '<div style="line-height:2"><h1>A</h1></div>': 2.0,
+        '<div style="line-height:32px"><p>A</p></div>': 2.0,
+        '<div style="line-height:32px"><p style="font-size:32px">A</p></div>':
+            1.0,
+        '<div style="line-height:32px"><p style="font:32px Arial">A</p></div>':
+            null,
+        '<div style="font-size:32px;line-height:32px"><p>A</p></div>': 1.0,
+        '<div style="font-size:32px;line-height:32px"><p style="font-size:16px">'
+            'A</p></div>': 2.0,
+        '<div style="line-height:32px"><div style="font-size:32px"><p>A</p></div>'
+            '</div>': 1.0,
+        '<p style="font:32px/32px Arial">A</p>': 1.0,
+        '<div style="font:32px/48px Arial"><p>A</p></div>': 1.5,
+        '<div style="font-size:32px"><blockquote style="line-height:32px">A'
+            '</blockquote></div>': 1.0,
+        '<div style="font-size:32px"><ul><li style="line-height:32px">A</li></ul>'
+            '</div>': 1.0,
+        '<ul style="line-height:32px"><li style="font-size:32px">A</li></ul>':
+            1.0,
+        '<table style="font-size:32px"><tr><td style="line-height:32px">A</td>'
+            '</tr></table>': 1.0,
+        '<font size="6"><p style="line-height:32px">A</p></font>': 1.0,
+      };
+      cases.forEach((html, lineHeight) {
+        final lineEnd = HtmlToDelta()
+            .convert(html)
+            .toList()
+            .firstWhere((op) => op.data.toString().endsWith('\n'));
+        expect(lineEnd.attributes?['line-height'], lineHeight, reason: html);
       });
     });
 

@@ -54,15 +54,22 @@ class BlockStyle {
     dom.Element element, {
     CSSVarible? onDetectLineheightCssVariable,
   }) {
-    _attributesOf(element, onDetectLineheightCssVariable).forEach(
+    _attributesOf(
+      element,
+      onDetectLineheightCssVariable,
+      fontSizeOf(element),
+    ).forEach(
       (name, value) =>
           (_lineAttributes.contains(name) ? line : text)[name] = value,
     );
   }
 
+  /// The [fontSize] is the one of the element that gets the attributes, even for
+  /// its parents: a line height in pixels is inherited in pixels.
   static Map<String, dynamic> _attributesOf(
     dom.Element element,
-    CSSVarible? onDetectLineheightCssVariable, {
+    CSSVarible? onDetectLineheightCssVariable,
+    double fontSize, {
     bool onlyInherited = false,
   }) {
     final dom.Element? parent = element.parent;
@@ -71,6 +78,7 @@ class BlockStyle {
         ..._attributesOf(
           parent,
           onDetectLineheightCssVariable,
+          fontSize,
           onlyInherited: true,
         ),
     };
@@ -109,6 +117,7 @@ class BlockStyle {
         style,
       ].join(';'),
       onDetectLineheightCssVariable: onDetectLineheightCssVariable,
+      elementFontSize: fontSize,
     );
     final bool isInline = !blockTags.contains(element.localName);
     if (isInline) own.remove('indent');

@@ -43,6 +43,8 @@ final RegExp _length = RegExp(r'^([\d.]+(px|pt|pc|r?em|%)|0[a-z]*)$');
 ///
 /// Parameters:
 /// - [style]: The CSS style attribute string to parse.
+/// - [elementFontSize]: The font size of the element in pixels, used to convert the line height.
+///   Defaults to the one in [style], or 16.
 ///
 /// Returns:
 /// A map of Delta attributes derived from the CSS styles.
@@ -56,6 +58,7 @@ Map<String, dynamic> parseStyleAttribute(
   String tag,
   String style, {
   CSSVarible? onDetectLineheightCssVariable,
+  double? elementFontSize,
 }) {
   Map<String, dynamic> attributes = {};
   final Map<String, int> indentations = {};
@@ -217,8 +220,10 @@ Map<String, dynamic> parseStyleAttribute(
     );
     if (lineHeight == null) {
       try {
-        lineHeight =
-            parseLineHeight(lineHeightValue, fontSize: fontSize ?? 16.0);
+        lineHeight = parseLineHeight(
+          lineHeightValue,
+          fontSize: elementFontSize ?? fontSize ?? 16.0,
+        );
       } catch (e) {
         //ignore error (i.e. an invalid number)
       }

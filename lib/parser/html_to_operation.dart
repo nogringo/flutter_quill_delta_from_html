@@ -52,7 +52,11 @@ abstract class HtmlOperations {
       if (isInlineCode) attributes['code'] = true;
       final String style = styleOf(element);
       removeDisabledFormats(attributes, style);
-      final styleAttributes = parseStyleAttribute(element.localName!, style);
+      final styleAttributes = parseStyleAttribute(
+        element.localName!,
+        style,
+        elementFontSize: fontSizeOf(element),
+      );
       styleAttributes.remove('align');
       styleAttributes.remove('direction');
       styleAttributes.remove('indent');

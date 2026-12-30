@@ -73,6 +73,7 @@ void processNode(
         node.localName!,
         style,
         onDetectLineheightCssVariable: onDetectLineheightCssVariable,
+        elementFontSize: fontSizeOf(node),
       );
       newAttributes.addAll(styleAttributes);
       newAttributes.remove('align');

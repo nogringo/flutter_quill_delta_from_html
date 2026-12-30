@@ -83,6 +83,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
       element.localName!,
       styleOf(element),
       onDetectLineheightCssVariable: onDetectLineheightCssVariable,
+      elementFontSize: fontSizeOf(element),
     );
     inlineAttributes.remove('align');
     inlineAttributes.remove('direction');
@@ -112,6 +113,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
       element.localName!,
       styleOf(element),
       onDetectLineheightCssVariable: onDetectLineheightCssVariable,
+      elementFontSize: fontSizeOf(element),
     );
     attributes.remove('align');
     attributes.remove('direction');
