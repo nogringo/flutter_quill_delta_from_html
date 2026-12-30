@@ -53,6 +53,7 @@ This is a **Dart** package that converts **HTML** input into Quill **Delta** for
 
     <!--Text attributes-->
         <p style="padding: 10px;line-height: 1.0px;font-size: 12px;font-family: Times New Roman;color:#ffffff">: Inline attributes
+        <font color="red" face="Arial" size="5">: Same as the matching styles
     
     <!--Custom Blocks-->
         <pullquote data-author="john">: Custom html
