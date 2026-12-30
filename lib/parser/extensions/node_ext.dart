@@ -51,12 +51,9 @@ extension NodeExt on Element {
   ///Ensure to detect img html tags
   bool get isImg => localName == 'img';
 
-  ///Ensure to detect li,ul,ol,<input type=checkbox> html tags
+  ///Ensure to detect li,ul,ol html tags
   bool get isList =>
-      localName == 'li' ||
-      localName == 'ul' ||
-      localName == 'ol' ||
-      querySelector('input[type="checkbox"]') != null;
+      localName == 'li' || localName == 'ul' || localName == 'ol';
 
   ///Ensure to detect video html tags
   bool get isVideo => localName == 'video';

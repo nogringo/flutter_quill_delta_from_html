@@ -630,6 +630,21 @@ void main() {
       );
     });
 
+    test('A checkbox in an inline tag does not split the line', () {
+      const checkbox = '<input type="checkbox">';
+      expectText('A <span>${checkbox}B</span> C', 'A B C\n');
+      expectText('A <span>$checkbox</span>B', 'A B\n');
+      expectText('A<p>${checkbox}B</p>C', 'A\nB\nC\n');
+
+      expect(
+        HtmlToDelta().convert('A <b>${checkbox}B</b> C'),
+        Delta()
+          ..insert('A ')
+          ..insert('B', {'bold': true})
+          ..insert(' C\n'),
+      );
+    });
+
     test('Image after a paragraph stays on its line', () {
       expect(
         HtmlToDelta().convert('<p>A</p><a href="x"><img src="i"></a>B'),
