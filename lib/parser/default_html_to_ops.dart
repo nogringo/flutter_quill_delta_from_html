@@ -36,6 +36,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
         element.localName!,
         style,
         onDetectLineheightCssVariable: onDetectLineheightCssVariable,
+        elementFontSize: fontSizeOf(element),
       );
       final alignAttribute = parseStyleAttribute(
         element.localName!,
@@ -95,6 +96,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
         element.localName!,
         styleOf(element),
         onDetectLineheightCssVariable: onDetectLineheightCssVariable,
+        elementFontSize: fontSizeOf(element),
       );
       if (styleAttributes.containsKey('align')) {
         styleAttributes.remove('align');
@@ -125,6 +127,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
       element.localName!,
       styleOf(element),
       onDetectLineheightCssVariable: onDetectLineheightCssVariable,
+      elementFontSize: fontSizeOf(element),
     );
     attributes.remove('align');
     attributes.remove('direction');
@@ -164,6 +167,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
         element.localName!,
         style,
         onDetectLineheightCssVariable: onDetectLineheightCssVariable,
+        elementFontSize: fontSizeOf(element),
       );
       final alignAttribute = parseStyleAttribute(
         element.localName!,

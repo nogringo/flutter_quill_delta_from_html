@@ -61,6 +61,9 @@ double? _ratioOf(String value) {
   return number != null && match![2] == '%' ? number / 100 : number;
 }
 
+/// The font size of [element] in browsers, in pixels.
+double fontSizeOf(dom.Element element) => _fontSizeOf(element).pixels;
+
 /// The font size of [element] in browsers.
 ///
 /// It is the default one if no `font-size` sets it, even in a heading.

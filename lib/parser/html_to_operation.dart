@@ -53,6 +53,7 @@ abstract class HtmlOperations {
         final styleAttributes = parseStyleAttribute(
           element.localName!,
           style,
+          elementFontSize: fontSizeOf(element),
         );
         if (styleAttributes.containsKey('align')) {
           styleAttributes.remove('align');
