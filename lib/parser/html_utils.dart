@@ -7,7 +7,7 @@ import 'line_height_parser.dart';
 
 /// Checks if the given [tag] corresponds to an inline HTML element.
 ///
-/// Inline elements include: 'i', 'em', 'u', 'ins', 's', 'del', 'b', 'strong', 'sub', 'sup'.
+/// Inline elements include: 'i', 'em', 'u', 'ins', 's', 'del', 'strike', 'b', 'strong', 'sub', 'sup'.
 ///
 /// Parameters:
 /// - [tag]: The HTML tag name to check.
@@ -15,8 +15,19 @@ import 'line_height_parser.dart';
 /// Returns:
 /// `true` if [tag] is an inline element, `false` otherwise.
 bool isInline(String tag) {
-  return ["i", "em", "u", "ins", "s", "del", "b", "strong", "sub", "sup"]
-      .contains(tag);
+  return [
+    "i",
+    "em",
+    "u",
+    "ins",
+    "s",
+    "del",
+    "strike",
+    "b",
+    "strong",
+    "sub",
+    "sup"
+  ].contains(tag);
 }
 
 /// Parses a CSS style attribute string into Delta attributes.

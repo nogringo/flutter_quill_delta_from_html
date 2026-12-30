@@ -61,6 +61,25 @@ void main() {
       expect(delta, expectedDelta);
     });
 
+    test('Strikethrough tags', () {
+      for (final tag in ['s', 'del', 'strike']) {
+        for (final html in [
+          '<p>a <$tag>b</$tag></p>',
+          '<div>a <$tag>b</$tag></div>',
+          'a <$tag>b</$tag>',
+        ]) {
+          final delta = HtmlToDelta().convert(html);
+
+          final expectedDelta = Delta()
+            ..insert('a ')
+            ..insert('b', {'strike': true})
+            ..insert('\n');
+
+          expect(delta, expectedDelta, reason: html);
+        }
+      }
+    });
+
     test('Paragraph alignment', () {
       const html = '<p align="center">This is a paragraph example</p>';
       final converter = HtmlToDelta();
