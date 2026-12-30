@@ -59,7 +59,7 @@ void processNode(
       return;
     }
 
-    if (node.isLink && inheritsBlockColor(node)) newAttributes.remove('color');
+    if (node.isLink && losesBlockColor(node)) newAttributes.remove('color');
 
     // Handle the style of the tag, which wins over the inherited one
     if (addSpanAttrs) {
