@@ -311,6 +311,50 @@ void main() {
       });
     });
 
+    test('Last value of a repeated style property wins', () {
+      const bold = {'bold': true};
+      const italic = {'italic': true};
+      const underline = {'underline': true};
+      const strike = {'strike': true};
+      const cases = <String, Map<String, dynamic>?>{
+        'font-weight:bold;font-weight:normal': null,
+        'font-weight:bold;font-weight:400': null,
+        'font-weight:normal;font-weight:bold': bold,
+        'font-weight:bold;font-weight:invalid': bold,
+        'font-style:italic;font-style:normal': null,
+        'font-style:normal;font-style:italic': italic,
+        'font-style:italic;font-style:invalid': italic,
+        'text-decoration:underline;text-decoration:none': null,
+        'text-decoration:none;text-decoration:underline': underline,
+        'text-decoration:underline;text-decoration:line-through': strike,
+        'text-decoration:line-through;text-decoration:underline': underline,
+        'text-decoration:underline;text-decoration:invalid': underline,
+        'font-weight:bold;font-style:normal;text-decoration:none': bold,
+      };
+
+      cases.forEach((style, attributes) {
+        for (final html in [
+          '<p><span style="$style">A</span></p>',
+          '<span style="$style">A</span>',
+          '<p style="$style">A</p>',
+        ]) {
+          final operation = HtmlToDelta().convert(html).first;
+          expect(operation.data.toString().trim(), 'A', reason: html);
+          expect(operation.attributes, attributes, reason: html);
+        }
+      });
+      // The underline of a parent stays
+      expect(
+        HtmlToDelta().convert(
+          '<p><u><span style="text-decoration:underline;text-decoration:none">'
+          'A</span></u></p>',
+        ),
+        Delta()
+          ..insert('A', underline)
+          ..insert('\n'),
+      );
+    });
+
     test('Style is ignored inside a code block', () {
       const html = '<pre><span style="color:#ff0000">A</span></pre>';
 
