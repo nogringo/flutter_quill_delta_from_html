@@ -22,11 +22,14 @@ final RegExp _fontWeight =
 final List<String> _propertiesOfAll = [
   ...inheritedProperties.keys.where((property) => property != 'direction'),
   'background-color',
+  'bottom',
   'height',
   'margin',
   'padding-left',
   'padding-right',
+  'position',
   'text-decoration-line',
+  'top',
   'vertical-align',
   'width',
 ];

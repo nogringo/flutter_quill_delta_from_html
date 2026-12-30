@@ -1267,6 +1267,48 @@ void main() {
       });
     });
 
+    test('Position of <sup> and <sub> in reset style sheets', () {
+      const sub = {'script': 'sub'};
+      const superscript = {'script': 'super'};
+      const cases = <String, Map<String, dynamic>?>{
+        '<sup style="position:relative;vertical-align:baseline;top:-0.5em">A'
+            '</sup>': superscript,
+        '<sub style="position:relative;vertical-align:baseline;bottom:-0.25em">'
+            'A</sub>': sub,
+        '<sup style="VERTICAL-ALIGN:BASELINE;TOP:-5PX;POSITION:RELATIVE">A'
+            '</sup>': superscript,
+        '<sup style="vertical-align:unset;position:relative;top:-0.5em">A'
+            '</sup>': superscript,
+        '<sup style="vertical-align:baseline;position:relative;top:auto;'
+            'bottom:0.5em">A</sup>': superscript,
+        '<sup style="vertical-align:baseline;position:relative;top:-0.5em">'
+            '<i>A</i></sup>': {'script': 'super', 'italic': true},
+        '<sup style="vertical-align:baseline;position:relative;top:-0.5em;'
+            'all:revert">A</sup>': superscript,
+        // These are on the baseline in browsers
+        '<sup style="vertical-align:baseline;position:relative">A</sup>': null,
+        '<sup style="vertical-align:baseline;top:-0.5em">A</sup>': null,
+        '<sup style="vertical-align:baseline;position:relative;top:0px">A'
+            '</sup>': null,
+        '<sup style="vertical-align:baseline;position:relative;top:0;'
+            'bottom:0.5em">A</sup>': null,
+        '<sup style="vertical-align:baseline;position:relative;top:-0.5em;'
+            'top:0">A</sup>': null,
+        '<sup style="vertical-align:baseline;position:relative;top:-0.5em;'
+            'position:static">A</sup>': null,
+        '<sup style="vertical-align:baseline;position:relative;top:-0.5em;'
+            'all:unset">A</sup>': null,
+      };
+
+      cases.forEach((inline, attributes) {
+        for (final html in [inline, '<p>$inline</p>', '<h1>$inline</h1>']) {
+          final operation = HtmlToDelta().convert(html).first;
+          expect(operation.data.toString().trim(), 'A', reason: html);
+          expect(operation.attributes, attributes, reason: html);
+        }
+      });
+    });
+
     test('Keywords of font-size', () {
       const cases = <String, Map<String, dynamic>?>{
         'font-size:xx-small': {'size': 'small'},

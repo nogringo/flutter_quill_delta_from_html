@@ -15,7 +15,8 @@ void removeDisabledFormats(
   String style, {
   Map<String, dynamic> inherited = const {},
 }) {
-  for (final declaration in declarationsOf(style)) {
+  final List<String> declarations = declarationsOf(style);
+  for (final declaration in declarations) {
     final List<String> parts = declaration.split(':');
     if (parts.length != 2) continue;
     final String property = parts[0].trim();
@@ -54,6 +55,8 @@ void removeDisabledFormats(
         }
       case 'vertical-align':
         if (!const {'baseline', 'inherit', 'initial'}.contains(value)) continue;
+        // Reset style sheets like normalize.css raise a `<sup>` this way
+        if (_isMovedVertically(declarations)) continue;
         attributes.remove('script');
         // The text inside a `<sup>` stays raised
         if (inherited.containsKey('script')) {
@@ -61,4 +64,19 @@ void removeDisabledFormats(
         }
     }
   }
+}
+
+bool _isMovedVertically(List<String> declarations) {
+  final Map<String, String> values = {
+    for (final declaration in declarations)
+      if (declaration.split(':') case [final property, final value])
+        property.trim(): value.trim(),
+  };
+  if (values['position'] != 'relative') return false;
+  // `bottom` has no effect next to a `top`
+  final String? offset = [values['top'], values['bottom']]
+      .whereType<String>()
+      .where((value) => value.contains(RegExp(r'\d')))
+      .firstOrNull;
+  return offset != null && offset.contains(RegExp('[1-9]'));
 }
