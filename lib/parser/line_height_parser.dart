@@ -6,7 +6,7 @@ final RegExp _cssVariables =
     RegExp(r'var\(\s*--([a-zA-Z0-9_-]+)\s*\)|^var\(.+');
 
 // `em` and `rem` are left out, they do not have a size in pixels of their own
-final RegExp _absoluteSize = RegExp(r'^[\d.]+(px|pt|pc|cm|mm|in)$');
+final RegExp _absoluteSize = RegExp(r'^\d*\.?\d+(px|pt|pc|cm|mm|in)$');
 
 /// Parses a CSS `line-height` value to a multiplier of the font size.
 ///
@@ -21,6 +21,8 @@ final RegExp _absoluteSize = RegExp(r'^[\d.]+(px|pt|pc|cm|mm|in)$');
 ///
 /// Returns:
 /// The parsed `line-height` value as a multiplier of the font size.
+///
+/// Throws a [FormatException] if the value is negative or not supported, like `calc(1em + 10px)`.
 ///
 /// Examples:
 /// ```dart
@@ -60,7 +62,10 @@ double parseLineHeight(
   } else if (lineHeight.startsWith(_cssVariables)) {
     multiplier = 1.0;
   } else {
-    multiplier = double.tryParse(lineHeight) ?? 1.0;
+    multiplier = double.parse(lineHeight);
+  }
+  if (multiplier < 0) {
+    throw FormatException('Negative line height', lineHeight);
   }
 
   if (multiplier < 1.15) return 1.0;

@@ -503,6 +503,69 @@ void main() {
       });
     });
 
+    test('Line heights that cannot be read are ignored', () {
+      const lineHeights = [
+        '',
+        ' !important',
+        'invalid',
+        'calc(1em + 10px)',
+        'calc(var(--a) * 2)',
+        '5vh',
+        '1.2.3',
+        '1.2.3px',
+        '-1',
+        '-1em',
+        '-50%',
+        '-24px',
+      ];
+      for (final lineHeight in lineHeights) {
+        final style = 'line-height:$lineHeight';
+        final cases = {
+          '<p style="$style">A</p>': '<p>A</p>',
+          '<p><span style="$style">A</span></p>': '<p>A</p>',
+          '<h1 style="$style">A</h1>': '<h1>A</h1>',
+          '<ul><li style="$style">A</li></ul>': '<ul><li>A</li></ul>',
+          '<p style="line-height:2;$style">A</p>':
+              '<p style="line-height:2">A</p>',
+          '<p style="$style;line-height:2">A</p>':
+              '<p style="line-height:2">A</p>',
+          '<p style="line-height:2;line-height:initial;$style">A</p>':
+              '<p>A</p>',
+          '<div style="line-height:2"><p style="$style">A</p></div>':
+              '<p style="line-height:2">A</p>',
+        };
+
+        cases.forEach((html, expected) {
+          expect(
+            HtmlToDelta().convert(html),
+            HtmlToDelta().convert(expected),
+            reason: html,
+          );
+        });
+      }
+      expect(
+        parseStyleAttribute('p', 'line-height:2;line-height:var(--a)'),
+        {'line-height': 1.0},
+      );
+      expect(parseStyleAttribute('p', 'line-height:0'), {'line-height': 1.0});
+      expect(
+          parseStyleAttribute('p', 'line-height:.5px'), {'line-height': 1.0});
+    });
+
+    test('The callback can read the line heights that the parser cannot', () {
+      final values = <String>[];
+      final attributes = parseStyleAttribute(
+        'p',
+        'line-height:3;line-height:calc(1em + 10px);line-height:invalid',
+        onDetectLineheightCssVariable: (_, __, value) {
+          values.add(value);
+          return value.startsWith('calc') ? 1.5 : null;
+        },
+      );
+      expect(attributes, {'line-height': 1.5});
+      expect(values, ['invalid', 'calc(1em + 10px)']);
+    });
+
     test('Paragraph with spanned red text', () {
       const html =
           '<p>This is a <span style="background-color:rgb(255,255,255)">red text</span></p>';
