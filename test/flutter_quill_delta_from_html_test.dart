@@ -384,6 +384,8 @@ void main() {
         'font-size: 24px; line-height: 1.5rem': 1.0,
         'line-height: inherit': null,
         'font-size: 32px; font-size: inherit; line-height: 24px': 1.5,
+        'font-size: 32px; font-size: medium; line-height: 24px': 1.5,
+        'font-size: x-large; line-height: 24px': 1.0,
       };
       lineHeights.forEach((style, lineHeight) {
         for (final tag in ['p', 'h1']) {
@@ -706,6 +708,71 @@ void main() {
       );
     });
 
+    test('Keywords of font-size', () {
+      const cases = <String, Map<String, dynamic>?>{
+        'font-size:xx-small': {'size': 'small'},
+        'font-size:x-small': {'size': 'small'},
+        'font-size:small': {'size': '13'},
+        'font-size:medium': null,
+        'font-size:large': {'size': '18'},
+        'font-size:x-large': {'size': '24'},
+        'font-size:xx-large': {'size': '32'},
+        'font-size:xxx-large': {'size': '48'},
+        'font-size:-webkit-xxx-large': {'size': '48'},
+        'font-size:30px;font-size:large': {'size': '18'},
+        'font-size:30px;font-size:medium': null,
+        'font-size:medium;font-size:30px': {'size': '30'},
+        'font-size:large;font-size:inherit': null,
+        'font-size:large;font-size:invalid': {'size': '18'},
+      };
+      cases.forEach((style, attributes) {
+        for (final html in [
+          '<p><span style="$style">A</span></p>',
+          '<span style="$style">A</span>',
+          '<p style="$style">A</p>',
+        ]) {
+          final operation = HtmlToDelta().convert(html).first;
+          expect(operation.data.toString().trim(), 'A', reason: html);
+          expect(operation.attributes, attributes, reason: html);
+        }
+      });
+
+      const nested = <String, Map<String, dynamic>?>{
+        'font-size:large': {'size': '18'},
+        'font-size:medium': null,
+        'font-size:medium;font-size:inherit': {'size': '30'},
+      };
+      nested.forEach((style, attributes) {
+        for (final html in [
+          '<p style="font-size:30px"><span style="$style">A</span></p>',
+          '<span style="font-size:30px"><b style="font-weight:normal;$style">A'
+              '</b></span>',
+        ]) {
+          final operation = HtmlToDelta().convert(html).first;
+          expect(operation.attributes, attributes, reason: html);
+        }
+      });
+    });
+
+    test('font-style: oblique is italic', () {
+      const italic = {'italic': true};
+      const cases = <String, Map<String, dynamic>?>{
+        '<p><span style="font-style:oblique">A</span></p>': italic,
+        '<p><span style="font-style:oblique 10deg">A</span></p>': italic,
+        '<span style="font-style:oblique">A</span>': italic,
+        '<p style="font-style:oblique">A</p>': italic,
+        '<p><span style="font-style:normal;font-style:oblique">A</span></p>':
+            italic,
+        '<p><span style="font-style:oblique;font-style:normal">A</span></p>':
+            null,
+      };
+      cases.forEach((html, attributes) {
+        final operation = HtmlToDelta().convert(html).first;
+        expect(operation.data.toString().trim(), 'A', reason: html);
+        expect(operation.attributes, attributes, reason: html);
+      });
+    });
+
     test('background and font shorthands', () {
       const red = {'background': '#ff0000'};
       const green = {'background': '#00ff00'};
@@ -738,6 +805,12 @@ void main() {
           'italic': true,
         },
         'font:400 20px Arial': arial,
+        'font:oblique large Arial': {
+          'size': '18',
+          'font': 'Arial',
+          'italic': true,
+        },
+        'font-size:30px;font:medium Arial': {'font': 'Arial'},
         "font:20px'Courier New', monospace": {
           'size': '20',
           'font': "'Courier New', monospace",
@@ -788,6 +861,7 @@ void main() {
       const cases = {
         'BACKGROUND : RED': red,
         'FONT:BOLD 20PX Arial': boldArial,
+        'FONT-SIZE: Large !important;font-size:30px': {'size': '18'},
         'font:600 20px Arial': boldArial,
         'background:#ff0000 !important;background:#0000ff': red,
         'background:#ff0000 !important;background-color:#0000ff': red,
@@ -815,6 +889,11 @@ void main() {
         '<p style="font:bold 20px/1.5 Arial">A</p>':
             '<p style="font-weight:bold;font-size:20px;line-height:1.5;'
                 'font-family:Arial">A</p>',
+        '<div style="font:oblique large Arial"><p>A</p></div>':
+            '<p style="font-style:italic;font-size:18px;font-family:Arial">A'
+                '</p>',
+        '<div style="font-size:30px"><p style="font-size:medium">A</p></div>':
+            '<p>A</p>',
         '<div $parent><p>A</p></div>':
             '<p style="font-style:italic;font-weight:bold;font-size:30px;'
                 'line-height:2;font-family:Courier">A</p>',

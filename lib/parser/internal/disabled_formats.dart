@@ -25,6 +25,12 @@ void removeDisabledFormats(
     final String value = parts[1].trim();
 
     switch (parts[0].trim()) {
+      case 'font-size':
+        if (value == 'inherit') {
+          inherit('size');
+        } else if (value == 'medium') {
+          attributes.remove('size');
+        }
       case 'font-weight':
         final double? weight = double.tryParse(value);
         if (value == 'inherit') {

@@ -32,6 +32,19 @@ bool isInline(String tag) {
   ].contains(tag);
 }
 
+/// The sizes in pixels that browsers give to the keywords of `font-size`, except
+/// `medium`, the default one.
+const Map<String, double> _fontSizeKeywords = {
+  'xx-small': 9,
+  'x-small': 10,
+  'small': 13,
+  'large': 18,
+  'x-large': 24,
+  'xx-large': 32,
+  'xxx-large': 48,
+  '-webkit-xxx-large': 48,
+};
+
 final RegExp _length = RegExp(r'^([\d.]+(px|pt|pc|r?em|%)|0[a-z]*)$');
 
 /// Parses a CSS style attribute string into Delta attributes.
@@ -122,9 +135,8 @@ Map<String, dynamic> parseStyleAttribute(
           }
           break;
         case 'font-size':
-          if (value == 'inherit') {
+          if (value case 'inherit' || 'medium') {
             fontSize = null;
-            attributes.remove('size');
             break;
           }
           String? sizeToPass;
@@ -141,7 +153,7 @@ Map<String, dynamic> parseStyleAttribute(
             sizeToPass = 'huge';
           } else {
             try {
-              final size = parseSizeToPx(value);
+              final size = _fontSizeKeywords[value] ?? parseSizeToPx(value);
               if (size <= 10) {
                 fontSize = 10;
                 sizeToPass = 'small';
@@ -168,7 +180,7 @@ Map<String, dynamic> parseStyleAttribute(
               const {'inherit', 'initial'}.contains(value) ? null : value;
           break;
         case 'font-style':
-          if (value.contains('italic')) {
+          if (value.contains('italic') || value.contains('oblique')) {
             attributes['italic'] = true;
           }
           break;
