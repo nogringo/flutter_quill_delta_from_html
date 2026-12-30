@@ -275,7 +275,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
     for (final child in element.children) {
       if (const {'ul', 'ol', 'li'}.contains(child.localName)) continue;
       if (child.localName == 'input' &&
-          child.attributes['type'] == 'checkbox') {
+          child.attributes['type']?.toLowerCase() == 'checkbox') {
         return child;
       }
       final dom.Element? checkbox = _findCheckbox(child);

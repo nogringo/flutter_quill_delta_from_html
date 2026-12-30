@@ -960,6 +960,23 @@ void main() {
       expect(delta, expectedDelta);
     });
 
+    test('The type of a checkbox is case-insensitive', () {
+      for (final type in ['checkbox', 'CHECKBOX', 'Checkbox']) {
+        expect(
+          HtmlToDelta().convert(
+            '<ul><li><input type="$type" checked>A</li><li><input type="$type">B</li></ul>',
+          ),
+          Delta()
+            ..insert('A')
+            ..insert('\n', {'list': 'checked'})
+            ..insert('B')
+            ..insert('\n', {'list': 'unchecked'})
+            ..insert('\n'),
+          reason: type,
+        );
+      }
+    });
+
     test('Each item of a checklist has its own state', () {
       const checked = '<input type="checkbox" checked>';
       const unchecked = '<input type="checkbox">';
