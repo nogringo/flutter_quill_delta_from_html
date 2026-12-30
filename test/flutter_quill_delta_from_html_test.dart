@@ -1547,6 +1547,59 @@ void main() {
       });
     });
 
+    test('Uppercase styles', () {
+      const cases = {
+        '<p style="TEXT-ALIGN: CENTER">A</p>':
+            '<p style="text-align:center">A</p>',
+        '<p style="PADDING-LEFT: 3EM">A</p>':
+            '<p style="padding-left:3em">A</p>',
+        '<p style="LINE-HEIGHT: 24PX">A</p>':
+            '<p style="line-height:24px">A</p>',
+        '<p align="CENTER">A</p>': '<p align="center">A</p>',
+        '<p dir="RTL">A</p>': '<p dir="rtl">A</p>',
+        '<p><span style="FONT-WEIGHT: BOLD">A</span></p>':
+            '<p><span style="font-weight:bold">A</span></p>',
+        '<p><span style="FONT-STYLE: ITALIC">A</span></p>':
+            '<p><span style="font-style:italic">A</span></p>',
+        '<p><span style="TEXT-DECORATION: UNDERLINE">A</span></p>':
+            '<p><span style="text-decoration:underline">A</span></p>',
+        '<p><span style="FONT-SIZE: 20PX">A</span></p>':
+            '<p><span style="font-size:20px">A</span></p>',
+        '<p><span style="FONT-SIZE: 1.5EM">A</span></p>':
+            '<p><span style="font-size:1.5em">A</span></p>',
+        '<p><span style="COLOR: RED">A</span></p>':
+            '<p><span style="color:red">A</span></p>',
+        '<img src="a.png" style="WIDTH: 50PX">':
+            '<img src="a.png" style="width:50px">',
+      };
+
+      cases.forEach((html, expected) {
+        expect(
+          HtmlToDelta().convert(html),
+          HtmlToDelta().convert(expected),
+          reason: html,
+        );
+      });
+    });
+
+    test('Fonts, hex colors and CSS variables keep their case', () {
+      expect(
+        parseStyleAttribute('span', 'FONT-FAMILY : Open Sans; COLOR: #FF00aa'),
+        {'font': 'Open Sans', 'color': '#FF00aa'},
+      );
+
+      String? variable;
+      parseStyleAttribute(
+        'p',
+        'LINE-HEIGHT: VAR(--Line-Height, 24PX)',
+        onDetectLineheightCssVariable: (_, __, value) {
+          variable = value;
+          return null;
+        },
+      );
+      expect(variable, 'var(--Line-Height, 24px)');
+    });
+
     test('Code block', () {
       const html = '<pre><code>console.log(\'Hello, world!\');</code></pre>';
       final converter = HtmlToDelta();

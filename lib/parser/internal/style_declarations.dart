@@ -1,6 +1,10 @@
 final RegExp _important = RegExp(r'!\s*important\s*$', caseSensitive: false);
 
-/// The declarations of [style], without `!important`.
+// Hex colors are copied to the Delta, and the names of CSS variables are
+// case-sensitive
+final RegExp _keptOrUppercase = RegExp(r'(#\w+|--[^\s,)]+)|[A-Z]+');
+
+/// The declarations of [style] in lowercase, without `!important`.
 ///
 /// The ones that had it come last, because they win over the others.
 List<String> declarationsOf(String style) {
@@ -8,10 +12,23 @@ List<String> declarationsOf(String style) {
   final List<String> important = [];
   for (final declaration in style.split(';')) {
     if (_important.hasMatch(declaration)) {
-      important.add(declaration.replaceFirst(_important, ''));
+      important.add(_toLowerCase(declaration.replaceFirst(_important, '')));
     } else {
-      normal.add(declaration);
+      normal.add(_toLowerCase(declaration));
     }
   }
   return [...normal, ...important];
+}
+
+String _toLowerCase(String declaration) {
+  final int valueStart = declaration.indexOf(':') + 1;
+  final String property = declaration.substring(0, valueStart).toLowerCase();
+  final String value = declaration.substring(valueStart);
+  // The names of fonts are copied to the Delta
+  if (property.trimLeft().startsWith('font-family')) return '$property$value';
+  return property +
+      value.replaceAllMapped(
+        _keptOrUppercase,
+        (match) => match[1] ?? match[0]!.toLowerCase(),
+      );
 }
