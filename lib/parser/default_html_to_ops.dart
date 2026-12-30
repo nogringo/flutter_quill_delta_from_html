@@ -314,9 +314,6 @@ class DefaultHtmlToOperations extends HtmlOperations {
   List<Operation> listToOp(dom.Element element, [int indentLevel = 0]) {
     final Delta delta = Delta();
     final tagName = element.localName ?? 'ul';
-    // `isList` is also true for any element that contains a checkbox
-    if (!const {'ul', 'ol', 'li'}.contains(tagName)) return [];
-
     final List<dom.Node> nodes = tagName == 'li' ? [element] : element.nodes;
     final String listType =
         _dataCheckedOf(element) ?? (tagName == 'ol' ? 'ordered' : 'bullet');
@@ -399,15 +396,10 @@ class DefaultHtmlToOperations extends HtmlOperations {
         } else if (node.nodeType == dom.Node.ELEMENT_NODE) {
           final element = node as dom.Element;
           List<Operation> ops = [];
-          final bool isNestedList =
-              const {'ul', 'ol', 'li'}.contains(element.localName);
-          // `isList` is also true for any element that contains a checkbox
-          final bool hasList = element.isList &&
-              (isNestedList || element.querySelector('ul, ol, li') != null);
+          final bool isNestedList = element.isList;
           // if found, a element list, into another list, then this is a nested and must insert first the block attributes
           // to separate the current element from the nested list elements
-          if (hasList &&
-              (!isNestedList || isKeptIfEmpty || !_isAtLineStart(delta))) {
+          if (isNestedList && (isKeptIfEmpty || !_isAtLineStart(delta))) {
             endLine();
           }
           final bool isBlock = _hasItsOwnLine(element);
