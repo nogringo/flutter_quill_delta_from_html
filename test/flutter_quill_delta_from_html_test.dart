@@ -420,6 +420,39 @@ void main() {
       );
     });
 
+    test('Style of a tag replaces its underline or strikethrough', () {
+      const none = 'style="text-decoration:none"';
+      const underline = {'underline': true};
+      const strike = {'strike': true};
+      final cases = <String, Map<String, dynamic>?>{
+        for (final tag in ['u', 'ins', 's', 'del']) ...{
+          '<p><$tag $none>A</$tag></p>': null,
+          '<$tag $none>A</$tag>': null,
+          '<ul><li><$tag $none>A</$tag></li></ul>': null,
+        },
+        '<p><u style="text-decoration:line-through">A</u></p>': strike,
+        '<u style="text-decoration:line-through">A</u>': strike,
+        '<p><s style="text-decoration:underline">A</s></p>': underline,
+        '<p><u style="text-decoration:underline dotted">A</u></p>': underline,
+        '<p><u style="text-decoration:invalid">A</u></p>': underline,
+        '<p><u style="text-decoration-skip-ink:none">A</u></p>': underline,
+        '<p><u style="font-weight:normal">A</u></p>': underline,
+        '<p><u $none><u>A</u></u></p>': underline,
+        // The ones of a parent stay
+        '<p><u><span $none>A</span></u></p>': underline,
+        '<p><u><u $none>A</u></u></p>': underline,
+        '<u><u $none>A</u></u>': underline,
+        '<p><s><u $none>A</u></s></p>': strike,
+        '<p style="text-decoration:underline"><u $none>A</u></p>': underline,
+      };
+
+      cases.forEach((html, attributes) {
+        final operation = HtmlToDelta().convert(html).first;
+        expect(operation.data.toString().trim(), 'A', reason: html);
+        expect(operation.attributes, attributes, reason: html);
+      });
+    });
+
     test('Style is ignored inside a code block', () {
       const html = '<pre><span style="color:#ff0000">A</span></pre>';
 
@@ -2811,6 +2844,20 @@ void main() {
         Delta()
           ..insert('A\n')
           ..insert('B', bold)
+          ..insert('\n'),
+      );
+      const none = 'style="text-decoration:none"';
+      expectDelta('<u $none><p>A</p></u>', Delta()..insert('A\n'));
+      expectDelta(
+        '<u><s $none><p>A</p></s></u>',
+        Delta()
+          ..insert('A', {'underline': true})
+          ..insert('\n'),
+      );
+      expectDelta(
+        '<u style="text-decoration:line-through"><p $none>A</p></u>',
+        Delta()
+          ..insert('A', {'strike': true})
           ..insert('\n'),
       );
     });

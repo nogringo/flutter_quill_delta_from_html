@@ -1,6 +1,7 @@
 import 'package:flutter_quill_delta_from_html/parser/extensions/node_ext.dart';
 import 'package:flutter_quill_delta_from_html/parser/html_utils.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/block_tags.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/disabled_formats.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/quill_classes.dart';
 import 'package:flutter_quill_delta_from_html/parser/typedef/typedefs.dart';
 import 'package:html/dom.dart' as dom;
@@ -57,7 +58,7 @@ class BlockStyle {
     bool onlyInherited = false,
   }) {
     final dom.Element? parent = element.parent;
-    final Map<String, dynamic> attributes = {
+    final Map<String, dynamic> inherited = {
       if (parent != null && !const {'body', 'html'}.contains(parent.localName))
         ..._attributesOf(
           parent,
@@ -65,6 +66,7 @@ class BlockStyle {
           onlyInherited: true,
         ),
     };
+    final Map<String, dynamic> attributes = Map.from(inherited);
     // Browsers give these to headings themselves
     if (element.isHeader) {
       attributes.remove('size');
@@ -85,6 +87,7 @@ class BlockStyle {
     }
 
     final String style = styleOf(element);
+    removeDisabledFormats(attributes, style, inherited: inherited);
     // Some values have no attribute, like `font-weight: normal`, but still
     // replace the inherited one
     for (final declaration in style.split(';')) {

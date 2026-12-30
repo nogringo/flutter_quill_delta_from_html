@@ -66,7 +66,7 @@ void processNode(
         removeTheseAttributesFromSpan?.forEach(newAttributes.remove);
       }
       final String style = styleOf(node);
-      removeDisabledFormats(newAttributes, style);
+      removeDisabledFormats(newAttributes, style, inherited: attributes);
       final styleAttributes = parseStyleAttribute(
         node.localName!,
         style,
