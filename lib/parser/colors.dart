@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'internal/raw_css_colors.dart';
 
 /// Validates and retrieves the color string in hexadecimal format.
@@ -53,6 +55,7 @@ String? validateAndGetColor(String colorString) {
 /// print(colorToHex('red')); // Output: #ff0000
 /// ```
 String? colorToHex(String color) {
+  color = color.toLowerCase();
   // Detectar el tipo de color y llamar a la función correspondiente
   if (color.startsWith('rgb(')) {
     return rgbToHex(color);
@@ -82,12 +85,13 @@ String? colorToHex(String color) {
 /// print(rgbToHex('rgb(255, 0, 0)')); // Output: #ff0000
 /// ```
 String rgbToHex(String rgb) {
-  rgb = rgb.replaceAll('rgb(', '').replaceAll(')', '');
-  List<String> rgbValues = rgb.split(',');
-  int r = int.parse(rgbValues[0].trim());
-  int g = int.parse(rgbValues[1].trim());
-  int b = int.parse(rgbValues[2].trim());
-  return _toHex(r, g, b, 255);
+  final [r, g, b, a] = _splitValues(rgb);
+  return _toHex(
+    _toByte(r, _channelUnits),
+    _toByte(g, _channelUnits),
+    _toByte(b, _channelUnits),
+    _toByte(a, _opacityUnits),
+  );
 }
 
 /// Parses an RGBA color string to a valid hexadecimal color string.
@@ -104,16 +108,7 @@ String rgbToHex(String rgb) {
 /// ```dart
 /// print(rgbaToHex('rgba(255, 0, 0, 0.5)')); // Output: #ff000080
 /// ```
-String rgbaToHex(String rgba) {
-  rgba = rgba.replaceAll('rgba(', '').replaceAll(')', '');
-  List<String> rgbaValues = rgba.split(',');
-  int r = int.parse(rgbaValues[0].trim());
-  int g = int.parse(rgbaValues[1].trim());
-  int b = int.parse(rgbaValues[2].trim());
-  double a = double.parse(rgbaValues[3].trim());
-  int alpha = (a * 255).round();
-  return _toHex(r, g, b, alpha);
-}
+String rgbaToHex(String rgba) => rgbToHex(rgba);
 
 /// Parses an HSL color string to a valid hexadecimal color string.
 ///
@@ -130,13 +125,13 @@ String rgbaToHex(String rgba) {
 /// print(hslToHex('hsl(0, 100%, 50%)')); // Output: #ff0000
 /// ```
 String hslToHex(String hsl) {
-  hsl = hsl.replaceAll('hsl(', '').replaceAll(')', '');
-  List<String> hslValues = hsl.split(',');
-  double h = double.parse(hslValues[0].trim());
-  double s = double.parse(hslValues[1].replaceAll('%', '').trim()) / 100;
-  double l = double.parse(hslValues[2].replaceAll('%', '').trim()) / 100;
-  List<int> rgb = _hslToRgb(h, s, l);
-  return _toHex(rgb[0], rgb[1], rgb[2], 255);
+  final [h, s, l, a] = _splitValues(hsl);
+  final [r, g, b] = _hslToRgb(
+    _parseValue(h, _hueUnits) % 360,
+    _parseValue(s, _percentageUnits).clamp(0.0, 1.0),
+    _parseValue(l, _percentageUnits).clamp(0.0, 1.0),
+  );
+  return _toHex(r, g, b, _toByte(a, _opacityUnits));
 }
 
 /// Parses an HSLA color string to a valid hexadecimal color string.
@@ -153,17 +148,51 @@ String hslToHex(String hsl) {
 /// ```dart
 /// print(hslaToHex('hsla(0, 100%, 50%, 0.5)')); // Output: #ff000080
 /// ```
-String hslaToHex(String hsla) {
-  hsla = hsla.replaceAll('hsla(', '').replaceAll(')', '');
-  List<String> hslaValues = hsla.split(',');
-  double h = double.parse(hslaValues[0].trim());
-  double s = double.parse(hslaValues[1].replaceAll('%', '').trim()) / 100;
-  double l = double.parse(hslaValues[2].replaceAll('%', '').trim()) / 100;
-  double a = double.parse(hslaValues[3].trim());
-  int alpha = (a * 255).round();
-  List<int> rgb = _hslToRgb(h, s, l);
-  return _toHex(rgb[0], rgb[1], rgb[2], alpha);
+String hslaToHex(String hsla) => hslToHex(hsla);
+
+final RegExp _colorFunction =
+    RegExp(r'^(?:rgb|hsl)a?\(([^()]*)\)?$', caseSensitive: false);
+
+// `255, 0, 0, 0.5` and `255 0 0 / 0.5`
+final RegExp _commaSyntax = RegExp(r'^([^,]+),([^,]+),([^,]+)(?:,([^,]+))?$');
+final RegExp _spaceSyntax =
+    RegExp(r'^([^\s/]+)\s+([^\s/]+)\s+([^\s/]+)(?:\s*/\s*([^\s/]+))?$');
+
+/// Returns the three values of an RGB or HSL [color], then its opacity (`1` if it has none).
+List<String> _splitValues(String color) {
+  final values = _colorFunction.firstMatch(color.trim())?[1]?.trim() ?? '';
+  final match =
+      _commaSyntax.firstMatch(values) ?? _spaceSyntax.firstMatch(values);
+  if (match == null) throw ArgumentError('Color "$color" is not supported.');
+  return [match[1]!, match[2]!, match[3]!, match[4] ?? '1'];
 }
+
+// How much of each unit makes 100%, or one degree for the hue
+const Map<String, num> _channelUnits = {'': 255, '%': 100};
+const Map<String, num> _percentageUnits = {'': 100, '%': 100};
+const Map<String, num> _opacityUnits = {'': 1, '%': 100};
+const Map<String, num> _hueUnits = {
+  '': 1,
+  'deg': 1,
+  'grad': 10 / 9,
+  'rad': pi / 180,
+  'turn': 1 / 360,
+};
+
+final RegExp _number = RegExp(r'^([+-]?(?:\d*\.)?\d+(?:e[+-]?\d+)?)(%|[a-z]*)$',
+    caseSensitive: false);
+
+double _parseValue(String value, Map<String, num> units) {
+  final match = _number.firstMatch(value.trim());
+  final unit = units[match?[2]?.toLowerCase()];
+  if (unit == null) {
+    throw ArgumentError('Color value "$value" is not supported.');
+  }
+  return double.parse(match![1]!) / unit;
+}
+
+int _toByte(String value, Map<String, num> units) =>
+    (_parseValue(value, units).clamp(0.0, 1.0) * 255).round();
 
 /// Converts HSL (Hue, Saturation, Lightness) values to RGB (Red, Green, Blue) values.
 ///
@@ -202,7 +231,7 @@ List<int> _hslToRgb(double h, double s, double l) {
   } else if (h >= 240 && h < 300) {
     r = x;
     b = c;
-  } else if (h >= 300 && h < 360) {
+  } else {
     r = c;
     b = x;
   }

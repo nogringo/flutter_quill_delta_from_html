@@ -28,6 +28,44 @@ void main() {
 
       expect(delta, expectedDelta);
     });
+    test('RGB and HSL colors', () {
+      const cases = {
+        'rgb(255, 0, 170)': '#FFFF00AA',
+        'rgb(255 0 170)': '#FFFF00AA',
+        'rgb(100%, 0%, 50%)': '#FFFF0080',
+        'RGB(255, 0, 170)': '#FFFF00AA',
+        'rgb(300, -5, 127.5)': '#FFFF0080',
+        'rgba(255, 0, 170, 0.5)': '#80FF00AA',
+        'rgba(255, 0, 170, 50%)': '#80FF00AA',
+        'rgba(255, 0, 170, 2)': '#FFFF00AA',
+        'rgba(255, 0, 170)': '#FFFF00AA',
+        'rgb(255, 0, 170, 0.5)': '#80FF00AA',
+        'rgb(255 0 170 / 50%)': '#80FF00AA',
+        'hsl(210, 40%, 33%)': '#FF325476',
+        'hsl(210deg 40% 33%)': '#FF325476',
+        'hsl(570, 40%, 33%)': '#FF325476',
+        'hsl(-150, 40%, 33%)': '#FF325476',
+        'hsl(360, 150%, 50%)': '#FFFF0000',
+        'hsl(0.5turn 100% 50%)': '#FF00FFFF',
+        'hsla(210, 40%, 33%, 0.5)': '#80325476',
+        'hsl(210 40% 33% / 50%)': '#80325476',
+        'rgb(255, 0)': null,
+        'rgb(255 0 170 0.5)': null,
+        'rgb(255px, 0, 170)': null,
+        'hsl(50%, 40%, 33%)': null,
+      };
+
+      cases.forEach((color, hex) {
+        expect(
+          HtmlToDelta().convert('<p><span style="color:$color">A</span></p>'),
+          Delta()
+            ..insert('A', hex == null ? null : {'color': hex})
+            ..insert('\n'),
+          reason: color,
+        );
+      });
+    });
+
     test('Header with styles', () {
       const html =
           '<h3 style="text-align:right">Header example 3 <span style="background-color: var(--fgColor-muted, var(--color-fg-muted));color: rgb(255,255,255);"><i>with</i> a spanned italic text</span></h3>';
