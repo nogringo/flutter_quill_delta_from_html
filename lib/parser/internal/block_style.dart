@@ -1,6 +1,7 @@
 import 'package:flutter_quill_delta_from_html/parser/extensions/node_ext.dart';
 import 'package:flutter_quill_delta_from_html/parser/html_utils.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/block_tags.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/disabled_formats.dart';
 import 'package:flutter_quill_delta_from_html/parser/typedef/typedefs.dart';
 import 'package:html/dom.dart' as dom;
 
@@ -14,6 +15,14 @@ const Map<String, String> _inheritedProperties = {
   'font-weight': 'bold',
   'line-height': 'line-height',
   'text-align': 'align',
+};
+
+/// Values that have no attribute, but still replace the inherited one.
+const Set<String> _valuesWithoutAttribute = {
+  'initial',
+  'ltr',
+  'medium',
+  'start',
 };
 
 final Set<String> _inheritedAttributes = {
@@ -103,14 +112,17 @@ class BlockStyle {
     }
 
     final String style = element.getSafeAttribute('style');
-    // Some values have no attribute, like `font-weight: normal`, but still
-    // replace the inherited one
+    removeDisabledFormats(attributes, style);
     for (final declaration in style.split(';')) {
       final List<String> parts = declaration.split(':');
-      if (parts.length != 2 || parts[1].trim() == 'inherit') continue;
-      attributes.remove(_inheritedProperties[parts[0].trim()]);
+      if (parts.length == 2 &&
+          _valuesWithoutAttribute.contains(parts[1].trim())) {
+        attributes.remove(_inheritedProperties[parts[0].trim()]);
+      }
     }
-    if (element.attributes.containsKey('dir')) attributes.remove('direction');
+    if (element.getSafeAttribute('dir').toLowerCase() case 'ltr' || 'auto') {
+      attributes.remove('direction');
+    }
 
     final Map<String, dynamic> own = {};
     for (final value in [
