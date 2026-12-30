@@ -940,6 +940,63 @@ void main() {
       });
     });
 
+    test('vertical-align', () {
+      const sub = {'script': 'sub'};
+      const superscript = {'script': 'super'};
+      const cases = <String, Map<String, dynamic>?>{
+        '<p><span style="vertical-align:super">A</span></p>': superscript,
+        '<p><span style="vertical-align:sub">A</span></p>': sub,
+        '<span style="vertical-align:super">A</span>': superscript,
+        '<b style="Vertical-Align: SUB !important">A</b>': {
+          'bold': true,
+          'script': 'sub',
+        },
+        '<p><a href="l" style="vertical-align:super">A</a></p>': {
+          'link': 'l',
+          'script': 'super',
+        },
+        '<a href="l" style="vertical-align:super">A</a>': {
+          'link': 'l',
+          'script': 'super',
+        },
+        '<h1><span style="vertical-align:super">A</span></h1>': superscript,
+        '<ul><li><span style="vertical-align:super">A</span></li></ul>':
+            superscript,
+        '<span style="vertical-align:super"><p>A</p></span>': superscript,
+        '<p><span style="vertical-align:super"><i>A</i></span></p>': {
+          'script': 'super',
+          'italic': true,
+        },
+        '<p><span style="vertical-align:super">'
+                '<span style="vertical-align:baseline">A</span></span></p>':
+            superscript,
+        '<p><sup><span style="vertical-align:sub">A</span></sup></p>': sub,
+        '<p><sup style="vertical-align:sub">A</sup></p>': sub,
+        '<p><sup style="vertical-align:baseline">A</sup></p>': null,
+        '<p><sup style="vertical-align:invalid">A</sup></p>': superscript,
+        '<p><span style="vertical-align:super;vertical-align:sub">A</span></p>':
+            sub,
+        '<p><span style="vertical-align:super;vertical-align:baseline">A'
+            '</span></p>': null,
+        '<p><span style="vertical-align:super;vertical-align:unset">A</span>'
+            '</p>': null,
+        '<p><span style="vertical-align:middle">A</span></p>': null,
+        // These do not raise their text in browsers
+        '<p style="vertical-align:super">A</p>': null,
+        '<div style="vertical-align:super">A</div>': null,
+        '<h1 style="vertical-align:super">A</h1>': null,
+        '<ul><li style="vertical-align:super">A</li></ul>': null,
+        '<table><tr><td style="vertical-align:super">A</td></tr></table>': null,
+        '<table><tr><th style="vertical-align:sub">A</th></tr></table>': null,
+      };
+
+      cases.forEach((html, attributes) {
+        final operation = HtmlToDelta().convert(html).first;
+        expect(operation.data.toString().trim(), 'A', reason: html);
+        expect(operation.attributes, attributes, reason: html);
+      });
+    });
+
     test('Keywords of font-size', () {
       const cases = <String, Map<String, dynamic>?>{
         'font-size:xx-small': {'size': 'small'},
