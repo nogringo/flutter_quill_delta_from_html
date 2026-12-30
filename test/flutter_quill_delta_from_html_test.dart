@@ -1093,6 +1093,72 @@ void main() {
       );
     });
 
+    test('The default font size replaces the one of a heading', () {
+      const cases = <String, String?>{
+        '<h1 style="font-size:medium">A</h1>': '16',
+        '<h1 style="font-size:initial">A</h1>': '16',
+        '<h1 style="font-size:inherit">A</h1>': '16',
+        '<h6 style="font-size:medium">A</h6>': '16',
+        '<h1 style="font-size:20px;font-size:medium">A</h1>': '16',
+        '<h1 style="font-size:medium;font-size:20px">A</h1>': '20',
+        '<h1><span style="font-size:medium">A</span></h1>': '16',
+        '<h1><span style="font-size:initial">A</span></h1>': '16',
+        '<h1><span style="font-size:inherit">A</span></h1>': null,
+        '<h1><i><span style="font-size:medium">A</span></i></h1>': '16',
+        '<h1><a href="b" style="font-size:medium">A</a></h1>': '16',
+        '<h1><span style="font-size:medium"><b style="font-size:100%">A</b>'
+            '</span></h1>': '16',
+        '<h1 style="font-size:20px"><b style="font-size:medium">A</b></h1>':
+            '16',
+        '<h1 style="font-size:20px"><b style="font-size:inherit">A</b></h1>':
+            '20',
+        '<h1 style="font-size:medium"><b style="font-size:inherit">A</b></h1>':
+            '16',
+        '<h1 style="font-size:medium"><b style="font-size:150%">A</b></h1>':
+            '24',
+        '<h1 style="font-size:initial"><b style="font-size:150%">A</b></h1>':
+            '24',
+        '<h1 style="font-size:inherit"><b style="font-size:150%">A</b></h1>':
+            '24',
+        '<p style="font-size:medium">A</p>': null,
+        '<p><span style="font-size:medium">A</span></p>': null,
+      };
+      cases.forEach((html, size) {
+        final operation = HtmlToDelta().convert(html).first;
+        expect(operation.data.toString().trim(), 'A', reason: html);
+        expect(operation.attributes?['size'], size, reason: html);
+      });
+    });
+
+    test('The default font size in headings with blocks, shorthands and tags',
+        () {
+      const parent = 'style="font-size:20px"';
+      const cases = <String, String?>{
+        '<div $parent><h1 style="font-size:medium">A</h1></div>': '16',
+        '<div $parent><h1 style="font-size:inherit">A</h1></div>': '20',
+        '<div style="font-size:0.75em"><h1 style="font-size:inherit">A</h1>'
+            '</div>': '12',
+        '<h1><div style="font-size:medium">A</div></h1>': '16',
+        '<ul><li><h1 style="font-size:medium">A</h1></li></ul>': '16',
+        '<table><tr><td><h1 style="font-size:medium">A</h1></td></tr></table>':
+            '16',
+        '<h1 style="font-size:unset">A</h1>': '16',
+        '<h1 style="font-size:revert">A</h1>': null,
+        '<h1 style="all:unset">A</h1>': '16',
+        '<h1 style="font:initial">A</h1>': '16',
+        '<h1 style="font:medium Arial">A</h1>': '16',
+        '<h1 style="FONT-SIZE:MEDIUM !important;font-size:20px">A</h1>': '16',
+        '<h1><span style="font-size:unset">A</span></h1>': null,
+        '<h1><font size="3">A</font></h1>': '16',
+        '<span style="font-size:medium"><h1>A</h1></span>': null,
+      };
+      cases.forEach((html, size) {
+        final operation = HtmlToDelta().convert(html).first;
+        expect(operation.data.toString().trim(), 'A', reason: html);
+        expect(operation.attributes?['size'], size, reason: html);
+      });
+    });
+
     test('The sizes of Quill are kept in headings', () {
       const sizes = {'0.75em': 'small', '1.5em': 'large', '2.5em': 'huge'};
       sizes.forEach((value, size) {

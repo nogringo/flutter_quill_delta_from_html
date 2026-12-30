@@ -25,13 +25,17 @@ const Map<String, double> _headingSizes = {
 };
 
 /// The declarations of [declaredStyleOf], with the font size in pixels if it is
-/// relative to the one of the parent.
+/// relative to the one of the parent, or the default one in a heading.
 String styleOf(dom.Element element) => declarationsOf(declaredStyleOf(element))
     .map((declaration) => _withAbsoluteFontSize(declaration, element))
     .join(';');
 
 String _withAbsoluteFontSize(String declaration, dom.Element element) {
   final String? value = _fontSizeIn(declaration);
+  // Without a size, the text of a heading gets the one of the heading
+  if (value case 'initial' || 'medium' when _isInHeading(element)) {
+    return 'font-size:${_defaultFontSize.pixels}px';
+  }
   final double? ratio = value == null ? null : _ratioOf(value);
   if (ratio == null) return declaration;
   // Unlike the size in pixels, it leaves the text without a size if the parent
@@ -44,6 +48,9 @@ String _withAbsoluteFontSize(String declaration, dom.Element element) {
   return 'font-size:${(parent.pixels * ratio).toStringAsFixed(3)}px';
 }
 
+bool _isInHeading(dom.Element? element) =>
+    element != null && (element.isHeader || _isInHeading(element.parent));
+
 String? _fontSizeIn(String declaration) {
   final List<String> parts = declaration.split(':');
   return parts.length == 2 && parts[0].trim() == 'font-size'
@@ -54,6 +61,7 @@ String? _fontSizeIn(String declaration) {
 /// The number that multiplies the font size of the parent, or null if [value] is
 /// not relative to it.
 double? _ratioOf(String value) {
+  if (value == 'inherit') return 1;
   if (value == 'larger') return 1.2;
   if (value == 'smaller') return 1 / 1.2;
   final RegExpMatch? match = _emOrPercentage.firstMatch(value);
