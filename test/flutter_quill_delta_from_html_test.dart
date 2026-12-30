@@ -2357,6 +2357,48 @@ void main() {
       );
     });
 
+    test('A link keeps the color of an inline tag around it', () {
+      const red = 'style="color:#ff0000"';
+      const blue = 'style="color:#0000ff"';
+      const link = {'link': 'l'};
+      const redLink = {'link': 'l', 'color': '#ff0000'};
+      final cases = <String, Map<String, dynamic>>{
+        '<p><span $red><a href="l">A</a></span></p>': redLink,
+        '<span $red><a href="l">A</a></span>': redLink,
+        '<p><strong $red><em><a href="l">A</a></em></strong></p>': {
+          'bold': true,
+          'italic': true,
+          ...redLink,
+        },
+        '<ul><li><span $red><a href="l">A</a></span></li></ul>': redLink,
+        '<p $blue><span $red><a href="l">A</a></span></p>': redLink,
+        '<span $red><p><a href="l">A</a></p></span>': redLink,
+        '<span $red><a href="l"><p>A</p></a></span>': redLink,
+        '<span $blue><p $red><a href="l">A</a></p></span>': link,
+        '<p $red><span><a href="l">A</a></span></p>': link,
+      };
+      cases.forEach((html, attributes) {
+        final Operation operation = HtmlToDelta().convert(html).first;
+        expect(operation.data, 'A', reason: html);
+        expect(operation.attributes, attributes, reason: html);
+      });
+    });
+
+    test('An anchor without href has the color of the text', () {
+      for (final html in [
+        '<p style="color:#ff0000"><a name="a">A</a></p>',
+        '<div style="color:#ff0000"><a name="a"><p>A</p></a></div>',
+      ]) {
+        expect(
+          HtmlToDelta().convert(html),
+          Delta()
+            ..insert('A', {'color': '#ff0000'})
+            ..insert('\n'),
+          reason: html,
+        );
+      }
+    });
+
     test('Is not set on code blocks', () {
       expectDelta(
         '<div style="text-align:center;color:#ff0000"><pre>A</pre></div>',

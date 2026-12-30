@@ -1,5 +1,6 @@
 import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter_quill_delta_from_html/flutter_quill_delta_from_html.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/block_style.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/disabled_formats.dart';
 import 'package:html/dom.dart' as dom;
 
@@ -56,8 +57,7 @@ void processNode(
       return;
     }
 
-    // Browsers give links their own color
-    if (node.isLink) newAttributes.remove('color');
+    if (node.isLink && inheritsBlockColor(node)) newAttributes.remove('color');
 
     // Handle the style of the tag, which wins over the inherited one
     if (addSpanAttrs) {

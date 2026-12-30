@@ -31,6 +31,22 @@ const Set<String> _lineAttributes = {
   'line-height',
 };
 
+/// Whether [link] inherits the color of a block, which browsers replace with
+/// their own color for links.
+///
+/// The color of an inline tag is not one of these: Quill writes the color of a
+/// bold link on the `<strong>` around it.
+bool inheritsBlockColor(dom.Element link) {
+  if (!link.attributes.containsKey('href')) return false;
+  for (dom.Element? e = link.parent; e != null; e = e.parent) {
+    final String style = e.getSafeAttribute('style');
+    if (parseStyleAttribute(e.localName!, style).containsKey('color')) {
+      return blockTags.contains(e.localName);
+    }
+  }
+  return false;
+}
+
 /// The style of an element that contains text or blocks, with what it inherits
 /// from the elements around it.
 class BlockStyle {
@@ -77,8 +93,7 @@ class BlockStyle {
     if (element.isSubscript) attributes['script'] = 'sub';
     if (element.isSuperscript) attributes['script'] = 'super';
     if (element.isLink) {
-      // Browsers give links their own color
-      attributes.remove('color');
+      if (inheritsBlockColor(element)) attributes.remove('color');
       final String? href = element.getAttribute('href');
       if (href != null) attributes['link'] = href;
     }
