@@ -75,7 +75,11 @@ Map<String, dynamic> parseStyleAttribute(
         case 'text-align':
           if (value case 'left' || 'center' || 'right' || 'justify') {
             attributes['align'] = value;
-          } else if (value case 'start' || 'end' || 'inherit') {
+          } else if (value == 'end') {
+            // In flutter_quill, `right` is the end of the line in both directions:
+            // https://github.com/singerdmx/flutter-quill/issues/2205
+            attributes['align'] = 'right';
+          } else if (value case 'start' || 'inherit') {
             attributes.remove('align');
           }
           break;
