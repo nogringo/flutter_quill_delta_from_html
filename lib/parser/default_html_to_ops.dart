@@ -18,6 +18,15 @@ class DefaultHtmlToOperations extends HtmlOperations {
     this.onDetectLineheightCssVariable,
   );
 
+  Map<String, dynamic> _parseBlockStyle(dom.Element element) {
+    return parseStyleAttribute(
+      element.localName!,
+      // The style comes last, because it wins over the attributes
+      ['align', 'dir', 'style'].map(element.getSafeAttribute).join(';'),
+      onDetectLineheightCssVariable: onDetectLineheightCssVariable,
+    );
+  }
+
   @override
   List<Operation> paragraphToOp(dom.Element element) {
     final Delta delta = Delta();
@@ -28,25 +37,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
     if (attributes.containsKey('style') ||
         attributes.containsKey('align') ||
         attributes.containsKey('dir')) {
-      final String style = attributes['style'] ?? '';
-      final String? styles2 = attributes['align'];
-      final String? styles3 = attributes['dir'];
-      final styleAttributes = parseStyleAttribute(
-        element.localName!,
-        style,
-        onDetectLineheightCssVariable: onDetectLineheightCssVariable,
-      );
-      final alignAttribute = parseStyleAttribute(
-        element.localName!,
-        styles2 ?? '',
-        onDetectLineheightCssVariable: onDetectLineheightCssVariable,
-      );
-      final dirAttribute = parseStyleAttribute(
-        element.localName!,
-        styles3 ?? '',
-        onDetectLineheightCssVariable: onDetectLineheightCssVariable,
-      );
-      styleAttributes.addAll({...alignAttribute, ...dirAttribute});
+      final styleAttributes = _parseBlockStyle(element);
       if (styleAttributes.containsKey('align') ||
           styleAttributes.containsKey('direction') ||
           styleAttributes.containsKey('indent')) {
@@ -146,25 +137,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
     if (element.attributes.containsKey('style') ||
         element.attributes.containsKey('align') ||
         element.attributes.containsKey('dir')) {
-      final String style = element.getSafeAttribute('style');
-      final String styles2 = element.getSafeAttribute('align');
-      final String styles3 = element.getSafeAttribute('dir');
-      final styleAttributes = parseStyleAttribute(
-        element.localName!,
-        style,
-        onDetectLineheightCssVariable: onDetectLineheightCssVariable,
-      );
-      final alignAttribute = parseStyleAttribute(
-        element.localName!,
-        styles2,
-        onDetectLineheightCssVariable: onDetectLineheightCssVariable,
-      );
-      final dirAttribute = parseStyleAttribute(
-        element.localName!,
-        styles3,
-        onDetectLineheightCssVariable: onDetectLineheightCssVariable,
-      );
-      styleAttributes.addAll({...alignAttribute, ...dirAttribute});
+      final styleAttributes = _parseBlockStyle(element);
       if (styleAttributes.containsKey('align') ||
           styleAttributes.containsKey('direction') ||
           styleAttributes.containsKey('indent')) {
