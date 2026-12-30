@@ -3,6 +3,7 @@ import 'package:flutter_quill_delta_from_html/parser/html_utils.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/block_tags.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/disabled_formats.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/quill_classes.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/style_declarations.dart';
 import 'package:flutter_quill_delta_from_html/parser/typedef/typedefs.dart';
 import 'package:html/dom.dart' as dom;
 
@@ -90,7 +91,7 @@ class BlockStyle {
     removeDisabledFormats(attributes, style, inherited: inherited);
     // Some values have no attribute, like `font-weight: normal`, but still
     // replace the inherited one
-    for (final declaration in style.split(';')) {
+    for (final declaration in declarationsOf(style)) {
       final List<String> parts = declaration.split(':');
       if (parts.length != 2 || parts[1].trim() == 'inherit') continue;
       attributes.remove(_inheritedProperties[parts[0].trim()]);

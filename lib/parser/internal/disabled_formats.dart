@@ -1,3 +1,5 @@
+import 'package:flutter_quill_delta_from_html/parser/internal/style_declarations.dart';
+
 final RegExp _decorationLine = RegExp('none|underline|overline|line-through');
 
 /// Removes the formats that [style] turns off from [attributes], like `bold`
@@ -10,7 +12,7 @@ void removeDisabledFormats(
   String style, {
   Map<String, dynamic> inherited = const {},
 }) {
-  for (final declaration in style.split(';')) {
+  for (final declaration in declarationsOf(style)) {
     final List<String> parts = declaration.split(':');
     if (parts.length != 2) continue;
     final String value = parts[1].trim();

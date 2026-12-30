@@ -1,4 +1,5 @@
 import 'package:flutter_quill_delta_from_html/parser/indent_parser.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/style_declarations.dart';
 import 'package:flutter_quill_delta_from_html/parser/typedef/typedefs.dart';
 
 import 'colors.dart';
@@ -55,7 +56,7 @@ Map<String, dynamic> parseStyleAttribute(
   Map<String, dynamic> attributes = {};
   if (style.isEmpty) return attributes;
 
-  final styles = style.split(';');
+  final styles = declarationsOf(style);
   double? fontSize;
   String? lineHeightValue;
 
@@ -215,7 +216,7 @@ Map<String, dynamic> parseStyleAttribute(
 Map<String, dynamic> parseImageStyleAttribute(String style, String align) {
   Map<String, dynamic> attributes = {};
 
-  final styles = style.split(';');
+  final styles = declarationsOf(style);
   for (var style in styles) {
     final parts = style.split(':');
     if (parts.length == 2) {
