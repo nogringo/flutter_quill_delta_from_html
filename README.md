@@ -11,7 +11,7 @@ This is a **Dart** package that converts **HTML** input into Quill **Delta** for
         <b>, <strong>: Bold text 
         <i>, <em>: Italic text
         <u>, <ins>: Underlined text
-        <s>, <del>: Strikethrough text
+        <s>, <del>, <strike>: Strikethrough text
         <sup>: Superscript text
         <sub>: Subscript text
 
