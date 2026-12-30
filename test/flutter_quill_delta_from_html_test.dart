@@ -2708,6 +2708,75 @@ void main() {
     });
   });
 
+  group('Width and height attributes', () {
+    const embeds = {
+      '<img src="s" SIZE>': {'image': 's'},
+      '<video src="s" SIZE></video>': {'video': 's'},
+      '<video SIZE><source src="s"></video>': {'video': 's'},
+      '<iframe class="ql-video" src="s" SIZE></iframe>': {'video': 's'},
+    };
+
+    void expectAttributes(String size, Map<String, dynamic>? attributes) {
+      embeds.forEach((html, data) {
+        final String embed = html.replaceFirst('SIZE', size);
+        for (final wrapped in [
+          embed,
+          '<p>A $embed</p>',
+          '<div>$embed</div>',
+          '<ul><li>$embed</li></ul>',
+          '<h1><a href="l"><b>$embed</b></a></h1>',
+        ]) {
+          final op = HtmlToDelta()
+              .convert(wrapped)
+              .toList()
+              .singleWhere((op) => op.data is! String);
+          expect(op.data, data, reason: wrapped);
+          expect(op.attributes, attributes, reason: wrapped);
+        }
+      });
+    }
+
+    test('Are kept on images and videos', () {
+      expectAttributes(
+        'width="300" height="200"',
+        {'width': '300', 'height': '200'},
+      );
+      expectAttributes('width="50%"', {'width': '50%'});
+      expectAttributes('HEIGHT="200"', {'height': '200'});
+    });
+
+    test('Are not added when they are missing or empty', () {
+      expectAttributes('', null);
+      expectAttributes('width="" height', null);
+    });
+
+    test('Do not replace the size in the style of an image', () {
+      final cases = <String, Map<String, dynamic>>{
+        'width: 50px; height: 20px': {'style': 'width:50px;height:20px'},
+        'width: 50px': {'style': 'width:50px', 'height': '200'},
+        'max-width: 100%; height: auto': {
+          'style': 'height:auto',
+          'width': '300',
+        },
+        'margin: 5px': {
+          'style': 'margin:5px',
+          'width': '300',
+          'height': '200',
+        },
+      };
+      cases.forEach((style, attributes) {
+        final html = '<img src="s" width="300" height="200" style="$style">';
+        for (final wrapped in [html, '<p>$html</p>']) {
+          expect(
+            HtmlToDelta().convert(wrapped).first.attributes,
+            attributes,
+            reason: wrapped,
+          );
+        }
+      });
+    });
+  });
+
   group('Videos of Quill', () {
     const video = {'video': 'https://v'};
     const iframe =

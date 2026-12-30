@@ -4,6 +4,7 @@ import 'package:flutter_quill_delta_from_html/parser/extensions/node_ext.dart';
 import 'package:flutter_quill_delta_from_html/parser/html_to_operation.dart';
 import 'package:flutter_quill_delta_from_html/parser/html_utils.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/block_style.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/embed_attributes.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/quill_classes.dart';
 import 'package:flutter_quill_delta_from_html/parser/typedef/typedefs.dart';
 import 'package:html/dom.dart' as dom;
@@ -492,24 +493,9 @@ class DefaultHtmlToOperations extends HtmlOperations {
   @override
   List<Operation> imgToOp(dom.Element element) {
     final String src = element.getSafeAttribute('src');
-    final String styles = element.getSafeAttribute('style');
-    final attributes = parseImageStyleAttribute(
-      styles,
-      element.getSafeAttribute('align'),
-    );
     if (src.isNotEmpty) {
       return [
-        Operation.insert(
-          {'image': src},
-          styles.isEmpty
-              ? null
-              : {
-                  'style': attributes.entries
-                      .map((entry) => '${entry.key}:${entry.value}')
-                      .toList()
-                      .join(';'),
-                },
-        )
+        Operation.insert({'image': src}, imageAttributesOf(element))
       ];
     }
     return [];
@@ -527,7 +513,10 @@ class DefaultHtmlToOperations extends HtmlOperations {
       final Map<String, dynamic> format =
           isQuillVideo(element) ? _styleOf(element).line : const {};
       return [
-        Operation.insert({'video': src ?? sourceSrc}),
+        Operation.insert(
+          {'video': src ?? sourceSrc},
+          videoAttributesOf(element),
+        ),
         if (format.isNotEmpty) Operation.insert('\n', format),
       ];
     }
