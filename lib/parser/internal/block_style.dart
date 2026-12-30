@@ -73,20 +73,19 @@ class BlockStyle {
     }
     if (element.attributes.containsKey('dir')) attributes.remove('direction');
 
-    for (final value in [
-      style,
-      // The one of a table moves the table, not its text
-      if (element.localName != 'table') element.getSafeAttribute('align'),
-      element.getSafeAttribute('dir'),
-    ]) {
-      attributes.addAll(
+    return attributes
+      ..addAll(
         parseStyleAttribute(
           element.localName!,
-          value,
+          [
+            // The one of a table moves the table, not its text
+            if (element.localName != 'table') element.getSafeAttribute('align'),
+            element.getSafeAttribute('dir'),
+            // Comes last, because it wins over the attributes
+            style,
+          ].join(';'),
           onDetectLineheightCssVariable: onDetectLineheightCssVariable,
         ),
       );
-    }
-    return attributes;
   }
 }

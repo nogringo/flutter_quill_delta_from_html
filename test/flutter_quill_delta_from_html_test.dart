@@ -2229,6 +2229,27 @@ void main() {
       );
     });
 
+    test('Wins over the align and dir attributes', () {
+      const right = 'align="center" style="text-align:right"';
+      for (final (html, expected) in [
+        ('<p $right>A</p>', '<p align="right">A</p>'),
+        ('<div $right>A</div>', '<div align="right">A</div>'),
+        ('<div $right><p>A</p></div>', '<div align="right"><p>A</p></div>'),
+        ('<ul><li $right>A</li></ul>', '<ul><li align="right">A</li></ul>'),
+        (
+          '<blockquote $right>A</blockquote>',
+          '<blockquote align="right">A</blockquote>'
+        ),
+        (
+          '<table><tr><td $right>A</td></tr></table>',
+          '<table><tr><td align="right">A</td></tr></table>'
+        ),
+        ('<p dir="ltr" style="direction:rtl">A</p>', '<p dir="rtl">A</p>'),
+      ]) {
+        expectDelta(html, HtmlToDelta().convert(expected));
+      }
+    });
+
     test('Can be replaced by the blocks inside', () {
       expectDelta(
         '<div dir="rtl" style="font-weight:bold;text-align:center">'
