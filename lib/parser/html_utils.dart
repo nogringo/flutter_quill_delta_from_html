@@ -92,37 +92,33 @@ Map<String, dynamic> parseStyleAttribute(
             // In flutter_quill, `right` is the end of the line in both directions:
             // https://github.com/singerdmx/flutter-quill/issues/2205
             attributes['align'] = 'right';
-          } else if (value case 'start' || 'inherit') {
+          } else if (value == 'start') {
             attributes.remove('align');
           }
           break;
         case 'direction':
           if (value == 'rtl') {
             attributes['direction'] = value;
-          } else if (value case 'ltr' || 'inherit') {
+          } else if (value == 'ltr') {
             attributes.remove('direction');
           }
           break;
         case 'color':
           final color = validateAndGetColor(value);
-          if (color != null) {
-            attributes['color'] = color;
-          } else if (value == 'inherit') {
-            attributes.remove('color');
-          }
+          if (color != null) attributes['color'] = color;
           break;
         case 'background-color':
           final color = validateAndGetColor(value);
           if (color != null) {
             attributes['background'] = color;
-          } else if (value case 'inherit' || 'transparent') {
+          } else if (value case 'inherit' || 'initial' || 'transparent') {
             attributes.remove('background');
           }
           break;
         case 'padding-left' || 'padding-right':
           final indentation = parseToIndent(value);
           if (indentation == 0 &&
-              value != 'inherit' &&
+              !const {'inherit', 'initial'}.contains(value) &&
               !_length.hasMatch(value)) {
             break;
           }
@@ -135,7 +131,7 @@ Map<String, dynamic> parseStyleAttribute(
           }
           break;
         case 'font-size':
-          if (value case 'inherit' || 'medium') {
+          if (value case 'inherit' || 'initial' || 'medium') {
             fontSize = null;
             break;
           }
@@ -169,9 +165,7 @@ Map<String, dynamic> parseStyleAttribute(
           attributes['size'] = sizeToPass;
           break;
         case 'font-family':
-          if (value == 'inherit') {
-            attributes.remove('font');
-          } else {
+          if (!const {'inherit', 'initial'}.contains(value)) {
             attributes['font'] = value;
           }
           break;
