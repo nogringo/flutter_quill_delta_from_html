@@ -36,6 +36,8 @@ bool isInline(String tag) {
 
 final RegExp _length = RegExp(r'^([\d.]+(px|pt|pc|r?em|%)|0[a-z]*)$');
 
+final RegExp _cssVariable = RegExp(r'\bvar\(', caseSensitive: false);
+
 /// Parses a CSS style attribute string into Delta attributes.
 ///
 /// Converts CSS styles (like 'text-align', 'color', 'font-size', etc.) from [style]
@@ -153,7 +155,8 @@ Map<String, dynamic> parseStyleAttribute(
           attributes['size'] = sizeToPass;
           break;
         case 'font-family':
-          if (!const {'inherit', 'initial'}.contains(value)) {
+          if (!const {'', 'inherit', 'initial'}.contains(value) &&
+              !_cssVariable.hasMatch(value)) {
             attributes['font'] = value;
           }
           break;

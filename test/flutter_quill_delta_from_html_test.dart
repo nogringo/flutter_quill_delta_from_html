@@ -2424,6 +2424,48 @@ void main() {
       expect(variable, 'var(--Line-Height, 24px)');
     });
 
+    test('Fonts that are empty or a CSS variable are ignored', () {
+      const fonts = [
+        '',
+        ' !important',
+        'var(--font)',
+        'VAR(--font)',
+        'var(--font, Arial)',
+        'var(--font), Arial',
+        'Arial, var(--font)',
+      ];
+      for (final font in fonts) {
+        final style = 'font-family:$font';
+        final cases = {
+          '<p><span style="$style">A</span></p>': '<p>A</p>',
+          '<p style="$style">A</p>': '<p>A</p>',
+          '<ul><li style="$style">A</li></ul>': '<ul><li>A</li></ul>',
+          '<p style="font-family:Tinos;$style">A</p>':
+              '<p style="font-family:Tinos">A</p>',
+          '<p style="font-family:Tinos"><span style="$style">A</span></p>':
+              '<p style="font-family:Tinos">A</p>',
+          '<div style="font-family:Tinos"><p style="$style">A</p></div>':
+              '<p style="font-family:Tinos">A</p>',
+        };
+
+        cases.forEach((html, expected) {
+          expect(
+            HtmlToDelta().convert(html),
+            HtmlToDelta().convert(expected),
+            reason: html,
+          );
+        });
+      }
+      expect(
+        parseStyleAttribute('span', 'font:20px var(--font)'),
+        {'size': '20'},
+      );
+      expect(
+        parseStyleAttribute('span', 'font-family:Varela Round'),
+        {'font': 'Varela Round'},
+      );
+    });
+
     test('Code block', () {
       const html = '<pre><code>console.log(\'Hello, world!\');</code></pre>';
       final converter = HtmlToDelta();
