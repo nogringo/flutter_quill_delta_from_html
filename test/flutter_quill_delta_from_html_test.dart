@@ -256,7 +256,7 @@ void main() {
         '<b $normal><b>A</b></b>': bold,
         '<b $normal><span style="font-weight:bold">A</span></b>': bold,
         '<b style="font-weight:700">A</b>': bold,
-        '<b style="font-weight:inherit">A</b>': bold,
+        '<b style="font-weight:inherit">A</b>': null,
         '<b style="font-weight:var(--weight)">A</b>': bold,
         '<b style="font-style:normal">A</b>': bold,
         '<i style="font-weight:normal">A</i>': italic,
@@ -352,6 +352,54 @@ void main() {
         Delta()
           ..insert('A', underline)
           ..insert('\n'),
+      );
+    });
+
+    test('inherit gives the value of the parent', () {
+      const styles = {
+        'color:#ff0000': {'color': '#ff0000'},
+        'background-color:#ff0000': {'background': '#ff0000'},
+        'font-family:Arial': {'font': 'Arial'},
+        'font-size:20px': {'size': '20'},
+        'font-weight:bold': {'bold': true},
+        'font-style:italic': {'italic': true},
+        'text-decoration:underline': {'underline': true},
+      };
+      const boldInherit = 'style="font-weight:inherit"';
+      final cases = <String, Map<String, dynamic>?>{
+        '<p><b $boldInherit>A</b></p>': null,
+        '<p><b><b $boldInherit>A</b></b></p>': {'bold': true},
+        '<p><b><span style="font-weight:normal;font-weight:inherit">A</span>'
+            '</b></p>': {'bold': true},
+        '<p><i style="font-style:inherit">A</i></p>': null,
+        '<p><i><i style="font-style:inherit">A</i></i></p>': {'italic': true},
+        '<p><u style="text-decoration:inherit">A</u></p>': null,
+        '<p><u><u style="text-decoration:inherit">A</u></u></p>': {
+          'underline': true,
+        },
+      };
+      styles.forEach((style, attributes) {
+        final inherit = '${style.split(':').first}:inherit';
+        cases.addAll({
+          '<p><span style="$inherit">A</span></p>': null,
+          '<span style="$inherit">A</span>': null,
+          '<p style="$inherit">A</p>': null,
+          '<p><span style="$style;$inherit">A</span></p>': null,
+          '<p style="$style;$inherit">A</p>': null,
+          '<p><span style="$inherit;$style">A</span></p>': attributes,
+          '<p><span style="$style"><span style="$inherit">A</span></span></p>':
+              attributes,
+        });
+      });
+
+      cases.forEach((html, attributes) {
+        final operation = HtmlToDelta().convert(html).first;
+        expect(operation.data.toString().trim(), 'A', reason: html);
+        expect(operation.attributes, attributes, reason: html);
+      });
+      expect(
+        parseStyleAttribute('p', 'line-height:2;line-height:inherit'),
+        isEmpty,
       );
     });
 

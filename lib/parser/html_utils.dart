@@ -63,12 +63,16 @@ Map<String, dynamic> parseStyleAttribute(
           final color = validateAndGetColor(value);
           if (color != null) {
             attributes['color'] = color;
+          } else if (value == 'inherit') {
+            attributes.remove('color');
           }
           break;
         case 'background-color':
           final color = validateAndGetColor(value);
           if (color != null) {
             attributes['background'] = color;
+          } else if (value == 'inherit') {
+            attributes.remove('background');
           }
           break;
         case 'padding-left' || 'padding-right':
@@ -78,6 +82,11 @@ Map<String, dynamic> parseStyleAttribute(
           }
           break;
         case 'font-size':
+          if (value == 'inherit') {
+            fontSize = null;
+            attributes.remove('size');
+            break;
+          }
           String? sizeToPass;
 
           // Handle default values used by [vsc_quill_delta_to_html]
@@ -108,9 +117,17 @@ Map<String, dynamic> parseStyleAttribute(
           attributes['size'] = sizeToPass;
           break;
         case 'font-family':
-          attributes['font'] = value;
+          if (value == 'inherit') {
+            attributes.remove('font');
+          } else {
+            attributes['font'] = value;
+          }
           break;
         case 'line-height':
+          if (value == 'inherit') {
+            attributes.remove('line-height');
+            break;
+          }
           double? lineHeight;
           if (onDetectLineheightCssVariable != null) {
             lineHeight = onDetectLineheightCssVariable(tag, key, value);
@@ -120,7 +137,7 @@ Map<String, dynamic> parseStyleAttribute(
             try {
               lineHeight = parseLineHeight(value, fontSize: fontSize ?? 16.0);
             } catch (e) {
-              //ignore error (i.e. 'line-height: inherit;')
+              //ignore error (i.e. an invalid number)
             }
           }
 
