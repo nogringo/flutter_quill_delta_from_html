@@ -291,6 +291,56 @@ void main() {
       expect(delta, expectedDelta);
     });
 
+    test('Style with !important', () {
+      const red = {'color': '#ff0000'};
+      const cases = <String, Map<String, dynamic>>{
+        'color:#ff0000 !important': red,
+        'color:#ff0000!important': red,
+        'color:#ff0000 ! IMPORTANT ;': red,
+        'color:red !important': red,
+        'background-color:#ff0000 !important': {'background': '#ff0000'},
+        'font-family:Arial !important': {'font': 'Arial'},
+        'font-size:20px !important': {'size': '20'},
+        'font-weight:bold !important': {'bold': true},
+        'font-style:italic !important': {'italic': true},
+        'text-decoration:underline !important': {'underline': true},
+        // It wins over a later value without it
+        'color:red !important;color:blue': red,
+        'color:blue;color:red !important': red,
+        'color:blue !important;color:red !important': red,
+        'color:red !important;font-weight:bold': {...red, 'bold': true},
+      };
+
+      cases.forEach((style, attributes) {
+        expect(
+          HtmlToDelta().convert('<p><span style="$style">A</span></p>'),
+          Delta()
+            ..insert('A', attributes)
+            ..insert('\n'),
+          reason: style,
+        );
+      });
+    });
+
+    test('Block and image with !important', () {
+      const cases = {
+        '<p style="text-align:center !important">A</p>':
+            '<p style="text-align:center">A</p>',
+        '<p style="padding-left:3em !important">A</p>':
+            '<p style="padding-left:3em">A</p>',
+        '<img src="a.png" style="width:50px !important;height:20px;width:10px">':
+            '<img src="a.png" style="height:20px;width:50px">',
+      };
+
+      cases.forEach((html, expected) {
+        expect(
+          HtmlToDelta().convert(html),
+          HtmlToDelta().convert(expected),
+          reason: html,
+        );
+      });
+    });
+
     test('Code block', () {
       const html = '<pre><code>console.log(\'Hello, world!\');</code></pre>';
       final converter = HtmlToDelta();
