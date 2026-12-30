@@ -986,6 +986,122 @@ void main() {
       });
     });
 
+    test('Font sizes relative to the one of the parent', () {
+      const cases = <String, String?>{
+        '<p><span style="font-size:120%">A</span></p>': '19',
+        '<p><span style="font-size:smaller">A</span></p>': '13',
+        '<p><span style="font-size:larger">A</span></p>': '19',
+        '<p><span style="font-size:75%">A</span></p>': '12',
+        '<p><span style="font-size:50%">A</span></p>': 'small',
+        '<p><span style="font-size:100%">A</span></p>': null,
+        '<p><span style="font-size:1em">A</span></p>': null,
+        '<p><span style="font-size:20px;font-size:1em">A</span></p>': null,
+        '<p><span style="font-size:20px;font-size:x%">A</span></p>': '20',
+        '<p><span style="font-size:120%"><b style="font-size:120%">A</b></span>'
+            '</p>': '23',
+        '<p style="font-size:120%">A</p>': '19',
+        '<span style="font-size:120%">A</span>': '19',
+        '<b style="font-size:120%">A</b>': '19',
+        '<a style="font-size:120%">A</a>': '19',
+        '<h1 style="font-size:100%">A</h1>': '16',
+        '<h1 style="font-size:20px"><b style="font-size:1.5em">A</b></h1>':
+            '30',
+        '<h1><span style="font-size:50%">A</span></h1>': '16',
+        '<h1><span style="font-size:100%">A</span></h1>': null,
+        '<h2><span style="font-size:larger">A</span></h2>': '28',
+        '<h3><span style="font-size:200%">A</span></h3>': '37',
+        '<h4><span style="font-size:200%">A</span></h4>': '32',
+        '<h5><span style="font-size:200%">A</span></h5>': '26',
+        '<h6><span style="font-size:200%">A</span></h6>': '21',
+        '<p style="font-size:15pt"><b style="font-size:1.5em">A</b></p>': '30',
+        '<p style="font-size:large"><b style="font-size:200%">A</b></p>': '36',
+        '<p style="font-size:1.5em"><b style="font-size:1.5em">A</b></p>': '36',
+        '<p style="font-size:100px"><b style="font-size:57%">A</b></p>': '57',
+      };
+      const inTwentyPixels = <String, String?>{
+        '<span style="font-size:150%">A</span>': '30',
+        '<span style="font-size:1.5em">A</span>': '30',
+        '<span style="font-size:0.75em">A</span>': '15',
+        '<span style="font-size:1em">A</span>': '20',
+        '<span style="font-size:100%">A</span>': '20',
+        '<span style="font-size:smaller">A</span>': '16',
+        '<span style="font-size:larger">A</span>': '24',
+        '<span style="font-size:1.25rem">A</span>': '20',
+        '<span style="font-size:30px;font-size:1em">A</span>': '20',
+        '<i><span style="font-size:150%">A</span></i>': '30',
+        '<a href="b" style="font-size:150%">A</a>': '30',
+        '<span style="font-size:medium"><b style="font-size:150%">A</b></span>':
+            '24',
+        '<span style="font-size:medium"><b style="font-size:1.5em">A</b></span>':
+            'large',
+        '<span style="font-size:inherit"><b style="font-size:150%">A</b></span>':
+            '30',
+        '<span style="font-size:invalid"><b style="font-size:150%">A</b></span>':
+            '30',
+      };
+      final all = {
+        ...cases,
+        for (final MapEntry(key: html, value: size) in inTwentyPixels.entries)
+          for (final tag in ['p', 'span', 'h1'])
+            '<$tag style="font-size:20px">$html</$tag>': size,
+      };
+      all.forEach((html, size) {
+        final operation = HtmlToDelta().convert(html).first;
+        expect(operation.data.toString().trim(), 'A', reason: html);
+        expect(operation.attributes?['size'], size, reason: html);
+      });
+    });
+
+    test('Relative font sizes in blocks, shorthands, classes and tags', () {
+      const parent = 'style="font-size:20px"';
+      const cases = <String, String?>{
+        '<div $parent><p style="font-size:150%">A</p></div>': '30',
+        '<div $parent><p style="font-size:1em">A</p></div>': '20',
+        '<div $parent><div style="font-size:150%"><p style="font-size:50%">A'
+            '</p></div></div>': '15',
+        '<div $parent><h1 style="font-size:1em">A</h1></div>': '20',
+        '<div $parent><h1><b style="font-size:50%">A</b></h1></div>': '20',
+        '<ul $parent><li style="font-size:120%">A</li></ul>': '24',
+        '<table $parent><tr><td style="font-size:150%">A</td></tr></table>':
+            '30',
+        '<p $parent><b style="font:150%/2 Arial">A</b></p>': '30',
+        '<p $parent><b style="FONT-SIZE:1.5EM !important;font-size:10px">A</b>'
+            '</p>': '30',
+        '<p $parent><b style="font-size:initial"><i style="font-size:150%">A'
+            '</i></b></p>': '24',
+        '<p $parent><b style="font-size:unset"><i style="font-size:150%">A</i>'
+            '</b></p>': '30',
+        '<p><b class="ql-size-large"><i style="font-size:50%">A</i></b></p>':
+            '12',
+        '<p><font size="5"><b style="font-size:50%">A</b></font></p>': '12',
+        '<h1><b class="ql-size-large">A</b></h1>': 'large',
+        '<body $parent><p style="font-size:150%">A</p></body>': '24',
+      };
+      cases.forEach((html, size) {
+        final operation = HtmlToDelta().convert(html).first;
+        expect(operation.data.toString().trim(), 'A', reason: html);
+        expect(operation.attributes?['size'], size, reason: html);
+      });
+
+      expect(
+        HtmlToDelta().convert(
+            '<div $parent><p style="font-size:160%;line-height:32px">A</p></div>'),
+        Delta()
+          ..insert('A', {'size': '32'})
+          ..insert('\n', {'line-height': 1.0})
+          ..insert('\n'),
+      );
+    });
+
+    test('The sizes of Quill are kept in headings', () {
+      const sizes = {'0.75em': 'small', '1.5em': 'large', '2.5em': 'huge'};
+      sizes.forEach((value, size) {
+        final html = '<h1><span style="font-size:$value">A</span></h1>';
+        final operation = HtmlToDelta().convert(html).first;
+        expect(operation.attributes, {'size': size}, reason: html);
+      });
+    });
+
     test('font-style: oblique is italic', () {
       const italic = {'italic': true};
       const cases = <String, Map<String, dynamic>?>{

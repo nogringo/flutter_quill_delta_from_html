@@ -2,6 +2,7 @@ import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter_quill_delta_from_html/flutter_quill_delta_from_html.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/block_style.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/disabled_formats.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/element_style.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/embed_attributes.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/quill_classes.dart';
 import 'package:html/dom.dart' as dom;

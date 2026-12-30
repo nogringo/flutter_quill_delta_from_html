@@ -13,7 +13,7 @@ const Map<String, String> _sizes = {
 
 /// The `style` of [element], after the ones of what it wins over: the attributes
 /// of a `<font>`, then the classes that Quill gives.
-String styleOf(dom.Element element) => [
+String declaredStyleOf(dom.Element element) => [
       if (element.localName == 'font') ...fontTagDeclarationsOf(element),
       for (final name in element.classes)
         if (_formatClass.firstMatch(name) case final match?)

@@ -3,7 +3,7 @@ import 'package:flutter_quill_delta_from_html/parser/html_utils.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/block_tags.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/css_wide_keywords.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/disabled_formats.dart';
-import 'package:flutter_quill_delta_from_html/parser/internal/quill_classes.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/element_style.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/style_declarations.dart';
 import 'package:flutter_quill_delta_from_html/parser/typedef/typedefs.dart';
 import 'package:html/dom.dart' as dom;
