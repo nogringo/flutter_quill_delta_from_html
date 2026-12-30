@@ -4,6 +4,7 @@ import 'package:flutter_quill_delta_from_html/parser/typedef/typedefs.dart';
 import 'colors.dart';
 import 'font_size_parser.dart';
 import 'internal/disabled_formats.dart';
+import 'internal/shorthands.dart';
 import 'line_height_parser.dart';
 
 /// Checks if the given [tag] corresponds to an inline HTML element.
@@ -44,7 +45,7 @@ Map<String, dynamic> parseStyleAttribute(
   Map<String, dynamic> attributes = {};
   if (style.isEmpty) return attributes;
 
-  final styles = style.split(';');
+  final styles = style.split(';').expand(longhandsOf);
   double? fontSize;
 
   for (var style in styles) {
@@ -71,7 +72,7 @@ Map<String, dynamic> parseStyleAttribute(
           final color = validateAndGetColor(value);
           if (color != null) {
             attributes['background'] = color;
-          } else if (value == 'inherit') {
+          } else if (value case 'inherit' || 'transparent') {
             attributes.remove('background');
           }
           break;
@@ -124,7 +125,7 @@ Map<String, dynamic> parseStyleAttribute(
           }
           break;
         case 'line-height':
-          if (value == 'inherit') {
+          if (value case 'inherit' || 'initial') {
             attributes.remove('line-height');
             break;
           }

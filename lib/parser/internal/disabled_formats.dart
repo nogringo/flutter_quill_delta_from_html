@@ -1,3 +1,5 @@
+import 'package:flutter_quill_delta_from_html/parser/internal/shorthands.dart';
+
 final RegExp _decorationLine =
     RegExp('none|inherit|underline|overline|line-through');
 
@@ -17,7 +19,7 @@ void removeDisabledFormats(
     if (inherited.containsKey(name)) attributes[name] = inherited[name];
   }
 
-  for (final declaration in style.split(';')) {
+  for (final declaration in style.split(';').expand(longhandsOf)) {
     final List<String> parts = declaration.split(':');
     if (parts.length != 2) continue;
     final String value = parts[1].trim();
