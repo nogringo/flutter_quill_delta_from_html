@@ -102,7 +102,7 @@ Map<String, dynamic> parseStyleAttribute(
           final color = validateAndGetColor(value);
           if (color != null) {
             attributes['background'] = color;
-          } else if (value == 'inherit') {
+          } else if (value case 'inherit' || 'transparent') {
             attributes.remove('background');
           }
           break;
@@ -164,7 +164,8 @@ Map<String, dynamic> parseStyleAttribute(
           }
           break;
         case 'line-height':
-          lineHeightValue = value == 'inherit' ? null : value;
+          lineHeightValue =
+              const {'inherit', 'initial'}.contains(value) ? null : value;
           break;
         case 'font-style':
           if (value.contains('italic')) {

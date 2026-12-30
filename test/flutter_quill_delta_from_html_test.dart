@@ -706,6 +706,133 @@ void main() {
       );
     });
 
+    test('background and font shorthands', () {
+      const red = {'background': '#ff0000'};
+      const green = {'background': '#00ff00'};
+      const arial = {'size': '20', 'font': 'Arial'};
+      const boldArial = {...arial, 'bold': true};
+      const cases = <String, Map<String, dynamic>?>{
+        'background:#ff0000': red,
+        'background:yellow;mso-highlight:yellow': {'background': '#ffff00'},
+        'background:none repeat scroll 0% 0% rgb(255, 0, 0)': {
+          'background': '#FFFF0000',
+        },
+        'background:#ff0000 url(a.png)': red,
+        'background:url(https://a.b/c.png) center/cover #ff0000': red,
+        "background:url('blue (1).png'), #ff0000": red,
+        'background:url(blue)#ff0000': red,
+        'background:linear-gradient(blue, rgb(0, 255, 0))': null,
+        'background:none': null,
+        'background-color:#00ff00;background:#ff0000': red,
+        'background:#00ff00;background-color:#ff0000': red,
+        'background:#ff0000;background:none': null,
+        'background:#ff0000;background:transparent': null,
+        'background:#ff0000;background:inherit': null,
+        'background:#ff0000;background-color:transparent': null,
+        'background:#ff0000;background:invalid': red,
+        // The color is the fallback of the gradient
+        'background:#00ff00;background:linear-gradient(blue, red)': green,
+        'font:bold 20px Arial': boldArial,
+        'font:italic small-caps bold condensed 20px Arial': {
+          ...boldArial,
+          'italic': true,
+        },
+        'font:400 20px Arial': arial,
+        "font:20px'Courier New', monospace": {
+          'size': '20',
+          'font': "'Courier New', monospace",
+        },
+        'font:20px 宋体': {'size': '20', 'font': '宋体'},
+        'font:20px/2 Arial': {...arial, 'line-height': 2.0},
+        'font:20px / 2 Arial': {...arial, 'line-height': 2.0},
+        // The properties that it leaves out get their default value
+        'font-weight:bold;font-style:italic;line-height:2;font:20px Arial':
+            arial,
+        'font:20px Arial;font-weight:bold': boldArial,
+        'font:bold 20px/2 Arial;font:inherit': null,
+        'font:bold': null,
+        'font:20px': null,
+        'font:Arial 20px': null,
+        'font:20px / Arial': null,
+        'font:caption': null,
+      };
+
+      cases.forEach((style, attributes) {
+        final delta =
+            HtmlToDelta().convert('<p><span style="$style">A</span></p>');
+        expect(
+          delta,
+          Delta()
+            ..insert('A', attributes)
+            ..insert('\n'),
+          reason: style,
+        );
+      });
+
+      const nested = <String, Map<String, dynamic>?>{
+        '<b style="font:20px Arial">A</b>': arial,
+        '<b><b style="font:inherit">A</b></b>': {'bold': true},
+        '<i><span style="font:bold 20px Arial">A</span></i>': boldArial,
+        '<span style="background:#ff0000"><b style="background:none">A</b></span>':
+            {...red, 'bold': true},
+      };
+      nested.forEach((html, attributes) {
+        final operation = HtmlToDelta().convert('<p>$html</p>').first;
+        expect(operation.attributes, attributes, reason: html);
+      });
+    });
+
+    test('background and font shorthands in uppercase or with !important', () {
+      const red = {'background': '#ff0000'};
+      const boldArial = {'bold': true, 'size': '20', 'font': 'Arial'};
+      const cases = {
+        'BACKGROUND : RED': red,
+        'FONT:BOLD 20PX Arial': boldArial,
+        'font:600 20px Arial': boldArial,
+        'background:#ff0000 !important;background:#0000ff': red,
+        'background:#ff0000 !important;background-color:#0000ff': red,
+        'font:bold 20px Arial !important;font-weight:normal': boldArial,
+      };
+
+      cases.forEach((style, attributes) {
+        expect(
+          HtmlToDelta().convert('<p><span style="$style">A</span></p>'),
+          Delta()
+            ..insert('A', attributes)
+            ..insert('\n'),
+          reason: style,
+        );
+      });
+    });
+
+    test('background and font shorthands of blocks', () {
+      const parent = 'style="font:italic bold 30px/2 Courier"';
+      const cases = {
+        '<p style="background:#ff0000">A</p>':
+            '<p style="background-color:#ff0000">A</p>',
+        '<ul><li style="background:#ff0000">A</li></ul>':
+            '<ul><li style="background-color:#ff0000">A</li></ul>',
+        '<p style="font:bold 20px/1.5 Arial">A</p>':
+            '<p style="font-weight:bold;font-size:20px;line-height:1.5;'
+                'font-family:Arial">A</p>',
+        '<div $parent><p>A</p></div>':
+            '<p style="font-style:italic;font-weight:bold;font-size:30px;'
+                'line-height:2;font-family:Courier">A</p>',
+        '<div $parent><p style="font:20px Arial">A</p></div>':
+            '<p style="font-size:20px;font-family:Arial">A</p>',
+        '<div $parent><p style="font:20px Arial;font:inherit">A</p></div>':
+            '<div $parent><p>A</p></div>',
+      };
+
+      cases.forEach((html, sameAs) {
+        expect(
+          HtmlToDelta().convert(html).toJson(),
+          HtmlToDelta().convert(sameAs).toJson(),
+          reason: html,
+        );
+      });
+    });
+
     test('Style is ignored inside a code block', () {
       const html = '<pre><span style="color:#ff0000">A</span></pre>';
 

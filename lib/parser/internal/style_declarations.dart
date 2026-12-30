@@ -1,10 +1,13 @@
+import 'package:flutter_quill_delta_from_html/parser/internal/shorthands.dart';
+
 final RegExp _important = RegExp(r'!\s*important\s*$', caseSensitive: false);
 
 // Hex colors are copied to the Delta, and the names of CSS variables are
 // case-sensitive
 final RegExp _keptOrUppercase = RegExp(r'(#\w+|--[^\s,)]+)|[A-Z]+');
 
-/// The declarations of [style] in lowercase, without `!important`.
+/// The declarations of [style] in lowercase, without `!important` and
+/// shorthands.
 ///
 /// The ones that had it come last, because they win over the others.
 List<String> declarationsOf(String style) {
@@ -12,9 +15,10 @@ List<String> declarationsOf(String style) {
   final List<String> important = [];
   for (final declaration in style.split(';')) {
     if (_important.hasMatch(declaration)) {
-      important.add(_toLowerCase(declaration.replaceFirst(_important, '')));
+      final String value = declaration.replaceFirst(_important, '');
+      important.addAll(longhandsOf(value).map(_toLowerCase));
     } else {
-      normal.add(_toLowerCase(declaration));
+      normal.addAll(longhandsOf(declaration).map(_toLowerCase));
     }
   }
   return [...normal, ...important];
