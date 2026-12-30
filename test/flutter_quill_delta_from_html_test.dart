@@ -242,6 +242,7 @@ void main() {
         'direction:ltr;direction:rtl': rtl,
         'direction:rtl;direction:invalid': rtl,
         'text-align:center;text-align:start': {},
+        'text-align:center;text-align:inherit': {},
         'text-align:start;text-align:center': center,
         'text-align:center;text-align:invalid': center,
         'text-align:center;direction:rtl;direction:ltr': center,

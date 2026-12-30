@@ -75,7 +75,7 @@ Map<String, dynamic> parseStyleAttribute(
         case 'text-align':
           if (value case 'left' || 'center' || 'right' || 'justify') {
             attributes['align'] = value;
-          } else if (value case 'start' || 'end') {
+          } else if (value case 'start' || 'end' || 'inherit') {
             attributes.remove('align');
           }
           break;
