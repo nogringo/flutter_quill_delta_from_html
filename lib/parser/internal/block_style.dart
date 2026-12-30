@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter_quill_delta_from_html/parser/extensions/node_ext.dart';
 import 'package:flutter_quill_delta_from_html/parser/html_utils.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/block_tags.dart';
@@ -23,6 +26,9 @@ const Set<String> _lineAttributes = {
   'line-height',
 };
 
+/// The font sizes that `flutter_quill` gives to the ones with a name, in pixels.
+const Map<String, double> _namedSizes = {'small': 10, 'large': 18, 'huge': 22};
+
 final RegExp _inheritedColor = RegExp(r'^\s*color\s*:\s*inherit\s*$');
 
 /// Whether [link] loses the color of the block around it, because browsers give
@@ -47,25 +53,54 @@ class BlockStyle {
   /// The attributes of its text.
   final Map<String, dynamic> text = {};
 
-  /// The attributes of its line breaks.
+  /// The attributes of its line breaks, without the font sizes of the text:
+  /// [lineOf] has the ones of a line.
   final Map<String, dynamic> line = {};
+
+  final dom.Element _element;
+
+  final CSSVarible? _onDetectLineheightCssVariable;
 
   BlockStyle.of(
     dom.Element element, {
     CSSVarible? onDetectLineheightCssVariable,
-  }) {
+  })  : _element = element,
+        _onDetectLineheightCssVariable = onDetectLineheightCssVariable {
     _attributesOf(
       element,
       onDetectLineheightCssVariable,
-      fontSizeOf(element),
+      lineFontSizeOf(element),
     ).forEach(
       (name, value) =>
           (_lineAttributes.contains(name) ? line : text)[name] = value,
     );
   }
 
-  /// The [fontSize] is the one of the element that gets the attributes, even for
-  /// its parents: a line height is inherited in pixels, unless it has no unit.
+  /// The attributes of the line break after [content].
+  ///
+  /// The editor multiplies the line height by the largest font size of the line.
+  Map<String, dynamic> lineOf(Iterable<Operation> content) {
+    if (!line.containsKey('line-height')) return line;
+    final double defaultSize = lineFontSizeOf(_element);
+    final double fontSize = content.map(_sizeOf).fold(defaultSize, max);
+    if (fontSize == defaultSize) return line;
+    return {
+      ...line,
+      'line-height': _attributesOf(
+        _element,
+        _onDetectLineheightCssVariable,
+        fontSize,
+      )['line-height'],
+    };
+  }
+
+  static double _sizeOf(Operation op) {
+    final Object? size = op.attributes?['size'];
+    return _namedSizes[size] ?? double.tryParse('$size') ?? 0;
+  }
+
+  /// The [fontSize] is the one of the line that gets the attributes, even for the
+  /// parents: a line height is inherited in pixels, unless it has no unit.
   static Map<String, dynamic> _attributesOf(
     dom.Element element,
     CSSVarible? onDetectLineheightCssVariable,

@@ -22,8 +22,8 @@ final RegExp _quillIndent = RegExp(r'^ql-indent-([1-8])$');
 
 typedef _Line = ({List<Operation> content, Map<String, dynamic> format});
 
-/// The format is the one of the cell itself, without the ones of its blocks.
-typedef _Cell = ({List<_Line> lines, Map<String, dynamic> format});
+/// The style is the one of the cell itself, without the ones of its blocks.
+typedef _Cell = ({List<_Line> lines, BlockStyle style});
 
 /// Default implementation of `HtmlOperations` for converting common HTML to Delta operations.
 ///
@@ -50,7 +50,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
 
     return style.line.isEmpty
         ? delta.toList()
-        : _formatLines(delta, style.line);
+        : _formatLines(delta, style.lineOf);
   }
 
   List<Operation> _inlineToOp(dom.Node node, BlockStyle style) {
@@ -155,7 +155,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
     if (_hasBlocks(element)) {
       final List<Operation> ops = _blocksToOp(element);
       if (ops.isNotEmpty) {
-        return _formatLines(Delta.fromOperations(ops), attributes);
+        return _formatLines(Delta.fromOperations(ops), (_) => attributes);
       }
     }
 
@@ -164,7 +164,10 @@ class DefaultHtmlToOperations extends HtmlOperations {
     for (final node in element.nodes) {
       _insertInline(node, style, delta);
     }
-    return _formatLines(delta, {...style.line, ...attributes});
+    return _formatLines(
+      delta,
+      (line) => {...style.lineOf(line), ...attributes},
+    );
   }
 
   @override
@@ -198,7 +201,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
     void endLine() {
       List<Operation> ops = line.toList();
       if (hasLineStyle) {
-        ops = isBlankLine ? [] : _formatLines(line, style.line);
+        ops = isBlankLine ? [] : _formatLines(line, style.lineOf);
       } else if (hasBlock && ops.every(_isOnlySpaces)) {
         ops = [];
       }
@@ -340,13 +343,15 @@ class DefaultHtmlToOperations extends HtmlOperations {
       // Otherwise it is only a level that the list skips
       bool isKeptIfEmpty = ownType != null;
       bool hasOtherLine = false;
+      Map<String, dynamic> lineFormat() =>
+          _withoutIndent(style.lineOf(_lastLineOf(delta)));
       void endLine() {
         if (ignoreBlockAttributesInsertion ||
             hasOtherLine && _isAtLineStart(delta)) {
-          return _startNewLine(delta, _withoutIndent(style.line));
+          return _startNewLine(delta, lineFormat());
         }
         ignoreBlockAttributesInsertion = true;
-        delta.insert('\n', {..._withoutIndent(style.line), ...marker});
+        delta.insert('\n', {...lineFormat(), ...marker});
       }
 
       // The first line break of the content ends the line of the item
@@ -364,7 +369,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
         ignoreBlockAttributesInsertion = true;
         delta.insert(text.substring(0, end), format);
         delta.insert('\n', {
-          ..._withoutIndent(style.line),
+          ...lineFormat(),
           ...marker,
           if (isLineEnd) ..._withoutIndent(format),
         });
@@ -505,6 +510,18 @@ class DefaultHtmlToOperations extends HtmlOperations {
     return true;
   }
 
+  /// The operations of [delta] after its last line break.
+  List<Operation> _lastLineOf(Delta delta) {
+    final List<Operation> line = [];
+    for (int i = delta.length - 1; i >= 0; i--) {
+      final Object? data = delta[i].data;
+      if (data is String && data.endsWith('\n')) break;
+      line.add(delta[i]);
+      if (data is String && data.contains('\n')) break;
+    }
+    return line;
+  }
+
   bool _isSpaces(String text) => text.isEmpty || _onlySpaces.hasMatch(text);
 
   bool _isOnlySpaces(Operation op) {
@@ -554,8 +571,12 @@ class DefaultHtmlToOperations extends HtmlOperations {
   List<Operation> blockquoteToOp(dom.Element element) =>
       _formattedBlockToOp(element, {'blockquote': true});
 
-  /// Sets [attributes] on every line of [content], and ends the last one.
-  List<Operation> _formatLines(Delta content, Map<String, dynamic> attributes) {
+  /// Sets the attributes that [formatOf] gives on every line of [content], and
+  /// ends the last one.
+  List<Operation> _formatLines(
+    Delta content,
+    Map<String, dynamic> Function(List<Operation> line) formatOf,
+  ) {
     final Delta delta = Delta();
     for (final op in content.toList()) {
       final Object? data = op.data;
@@ -565,17 +586,21 @@ class DefaultHtmlToOperations extends HtmlOperations {
       }
       // Only custom blocks give a format to a line break on its own
       final bool isLineEnd = data.replaceAll('\n', '').isEmpty;
-      final lineAttributes = {...attributes, if (isLineEnd) ...?op.attributes};
       final List<String> lines = data.split('\n');
       for (int i = 0; i < lines.length; i++) {
-        if (i > 0) delta.insert('\n', lineAttributes);
+        if (i > 0) {
+          delta.insert('\n', {
+            ...formatOf(_lastLineOf(delta)),
+            if (isLineEnd) ...?op.attributes,
+          });
+        }
         delta.insert(lines[i], op.attributes);
       }
     }
     // Like in browsers, a line break at the very end does not add a line
     final Object? lastData = content.isEmpty ? null : content.last.data;
     if (lastData is! String || !lastData.endsWith('\n')) {
-      delta.insert('\n', attributes);
+      delta.insert('\n', formatOf(_lastLineOf(delta)));
     }
 
     return delta.toList();
@@ -728,7 +753,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
 
     // The cells share a line, which can only have the format they agree on
     final Map<String, dynamic> rowFormat =
-        cells.map((cell) => cell.format).reduce(_commonFormat);
+        cells.map((cell) => cell.style.line).reduce(_commonFormat);
     final List<_Line> lines = [];
     List<Operation> content = [];
     Map<String, dynamic>? format;
@@ -745,8 +770,10 @@ class DefaultHtmlToOperations extends HtmlOperations {
         if (j > 0) endLine();
         final _Line line = cell.lines[j];
         content.addAll(line.content);
+        final cellFormat = cell.style.lineOf(line.content);
         final lineFormat = {...line.format}..removeWhere((name, value) =>
-            cell.format[name] == value && rowFormat[name] != value);
+            cellFormat[name] == value &&
+            rowFormat[name] != cell.style.line[name]);
         format =
             format == null ? lineFormat : _commonFormat(format!, lineFormat);
       }
@@ -824,7 +851,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
     final int end = lines.lastIndexWhere((line) => line.content.isNotEmpty) + 1;
     return (
       lines: start == -1 ? [] : lines.sublist(start, end),
-      format: _styleOf(cell).line,
+      style: _styleOf(cell),
     );
   }
 

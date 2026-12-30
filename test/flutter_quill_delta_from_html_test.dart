@@ -401,12 +401,10 @@ void main() {
         'line-height: 150%': 1.5,
         'line-height: 1.2em': 1.15,
         'line-height: 1.5px': 1.5,
-        'font-size: 12px; line-height: 24px': 2.0,
-        'line-height: 24px; font-size: 12px': 2.0,
+        'font-size: 48px; line-height: 72px': 1.5,
+        'line-height: 72px; font-size: 48px': 1.5,
         'font-size: 24px; line-height: 1.5rem': 1.0,
         'line-height: inherit': null,
-        'font-size: 32px; font-size: inherit; line-height: 24px': 1.5,
-        'font-size: 32px; font-size: medium; line-height: 24px': 1.5,
         'font-size: x-large; line-height: 24px': 1.0,
       };
       lineHeights.forEach((style, lineHeight) {
@@ -430,16 +428,18 @@ void main() {
         '<p style="line-height:1.5rem">A</p>': 1.5,
         '<p style="font-size:32px;line-height:32px">A</p>': 1.0,
         '<p style="font-size:200%;line-height:32px">A</p>': 1.0,
-        '<p style="font-size:1.5em;line-height:24px">A</p>': 1.0,
-        '<p style="font-size:8px;line-height:16px">A</p>': 2.0,
+        '<p style="font-size:1.5em;line-height:18px">A</p>': 1.0,
+        '<p style="font-size:2.5em;line-height:44px">A</p>': 2.0,
+        '<p style="font-size:32px;font-size:inherit;line-height:24px">A</p>':
+            1.5,
+        '<p style="font-size:32px;font-size:medium;line-height:24px">A</p>':
+            1.5,
         '<h1 style="line-height:32px">A</h1>': 1.0,
         '<h1 style="line-height:48px">A</h1>': 1.5,
         '<h1 style="line-height:24pt">A</h1>': 1.0,
         '<h1 style="line-height:3rem">A</h1>': 1.5,
         '<h1 style="line-height:1.5px">A</h1>': 1.5,
         '<h2 style="line-height:24px">A</h2>': 1.0,
-        '<h1 style="font-size:medium;line-height:24px">A</h1>': 1.5,
-        '<h1 style="font-size:inherit;line-height:24px">A</h1>': 1.5,
       };
       const inThirtyTwoPixels = {
         '<p style="line-height:32px">A</p>': 1.0,
@@ -449,7 +449,7 @@ void main() {
         '<p style="font-size:inherit;line-height:32px">A</p>': 1.0,
         '<p style="font-size:medium;line-height:32px">A</p>': 2.0,
         '<p style="line-height:32px;font-size:50%">A</p>': 2.0,
-        '<h1 style="line-height:64px">A</h1>': 1.0,
+        '<h1 style="line-height:64px">A</h1>': 2.0,
       };
       final all = {
         ...cases,
@@ -511,7 +511,7 @@ void main() {
         '<div style="line-height:200%"><p>A</p></div>': 2.0,
         '<div style="line-height:1.15em"><p>A</p></div>': 1.15,
         '<div style="line-height:100%"><p style="font-size:8px">A</p></div>':
-            2.0,
+            1.0,
         '<div style="font-size:32px;line-height:1em"><p style="font-size:16px">'
             'A</p></div>': 2.0,
         '<div style="line-height:1em;font-size:200%"><p style="font-size:50%">A'
@@ -543,6 +543,92 @@ void main() {
             .toList()
             .firstWhere((op) => op.data.toString().endsWith('\n'));
         expect(lineEnd.attributes?['line-height'], lineHeight, reason: html);
+      });
+    });
+
+    test('Line height with the largest font size of the line', () {
+      const large = '<span style="font-size:32px">A</span>';
+      const cases = {
+        '<p style="line-height:32px">$large</p>': [1.0],
+        '<p style="line-height:48px">$large</p>': [1.5],
+        '<p style="line-height:2rem">$large</p>': [1.0],
+        '<p style="line-height:200%">$large</p>': [1.0],
+        '<p style="line-height:2em">$large</p>': [1.0],
+        '<p style="line-height:2">$large</p>': [2.0],
+        '<p style="line-height:32px">A $large A</p>': [1.0],
+        '<p style="line-height:32px"><font size="6">A</font></p>': [1.0],
+        '<p style="line-height:32px"><b><i>$large</i></b></p>': [1.0],
+        '<p style="font-size:32px;line-height:32px">'
+            '<span style="font-size:16px">A</span></p>': [2.0],
+        '<p style="line-height:44px"><span class="ql-size-huge">A</span></p>': [
+          2.0
+        ],
+        '<p style="line-height:32px">A<br>$large<br>A</p>': [2.0, 1.0, 2.0],
+        '<p style="line-height:32px">$large<br><br>A</p>': [1.0, 2.0, 2.0],
+        '<div style="line-height:32px">$large<p>A</p>$large</div>': [
+          1.0,
+          2.0,
+          1.0,
+        ],
+        '<div style="line-height:32px"><p>$large</p></div>': [1.0],
+        '<blockquote style="line-height:32px">$large</blockquote>': [1.0],
+        '<h1 style="line-height:48px">'
+            '<span style="font-size:48px">A</span></h1>': [1.0],
+        '<ul style="line-height:32px"><li>$large</li><li>A</li></ul>': [
+          1.0,
+          2.0,
+        ],
+        '<ul style="line-height:32px"><li>A<br>$large</li></ul>': [2.0, 1.0],
+        '<ul style="line-height:32px"><li>$large<ul><li>A</li></ul></li></ul>':
+            [1.0, 2.0],
+        '<table style="line-height:32px"><tr><td>$large</td></tr>'
+            '<tr><td>A</td></tr></table>': [1.0, 2.0],
+        // The cells share a line, but only one of them has a line height
+        '<table><tr><td style="line-height:32px">$large</td><td>A</td></tr>'
+            '</table>': <double>[],
+      };
+      cases.forEach((html, lineHeights) {
+        expect(_lineHeightsOf(HtmlToDelta().convert(html)), lineHeights,
+            reason: html);
+      });
+    });
+
+    test('Text smaller than the default size does not raise the line height',
+        () {
+      const cases = {
+        '<p style="font-size:12px;line-height:18px">A</p>': 1.0,
+        '<p style="font-size:12px;line-height:24px">A</p>': 1.5,
+        '<p style="font-size:8px;line-height:16px">A</p>': 1.0,
+        '<p style="font-size:12px;line-height:150%">A</p>': 1.0,
+        '<p style="font-size:12px;line-height:1.5">A</p>': 1.5,
+        '<p style="line-height:18px"><span style="font-size:12px">A</span></p>':
+            1.0,
+        '<p style="line-height:16px"><span class="ql-size-small">A</span></p>':
+            1.0,
+        '<h1 style="font-size:24px;line-height:32px">A</h1>': 1.0,
+        '<h1 style="font-size:medium;line-height:24px">A</h1>': 1.0,
+        '<h1 style="line-height:32px"><span style="font-size:16px">A</span>'
+            '</h1>': 1.0,
+        '<h1 style="line-height:32px"><div style="font-size:16px">A</div></h1>':
+            1.0,
+        '<h6 style="line-height:16px">A</h6>': 1.0,
+      };
+      cases.forEach((html, lineHeight) {
+        expect(_lineHeightsOf(HtmlToDelta().convert(html)), [lineHeight],
+            reason: html);
+      });
+    });
+
+    test('Line height with the font size of a custom block', () {
+      final converter = HtmlToDelta(customBlocks: [_LargeText()]);
+      const cases = {
+        '<p style="line-height:32px"><large>A</large></p>': [1.0],
+        '<p style="line-height:32px"><large>A</large><br>A</p>': [1.0, 2.0],
+        '<ul style="line-height:32px"><li><large>A</large></li></ul>': [1.0],
+      };
+      cases.forEach((html, lineHeights) {
+        expect(_lineHeightsOf(converter.convert(html)), lineHeights,
+            reason: html);
       });
     });
 
@@ -5077,6 +5163,27 @@ void main() {
       }
     });
   });
+}
+
+/// The line height of each line that has one.
+List<Object?> _lineHeightsOf(Delta delta) => [
+      for (final op in delta.toList())
+        if (op.attributes?['line-height'] case final lineHeight?)
+          for (final _ in '\n'.allMatches(op.data.toString())) lineHeight,
+    ];
+
+class _LargeText extends CustomHtmlPart {
+  @override
+  bool matches(dom.Element element) => element.localName == 'large';
+
+  @override
+  List<Operation> convert(
+    dom.Element element, {
+    Map<String, dynamic>? currentAttributes,
+  }) =>
+      [
+        Operation.insert(element.text, {'size': '32'})
+      ];
 }
 
 class _ClassBlock extends CustomHtmlPart {

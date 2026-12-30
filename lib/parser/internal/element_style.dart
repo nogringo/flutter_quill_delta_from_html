@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_quill_delta_from_html/parser/extensions/node_ext.dart';
 import 'package:flutter_quill_delta_from_html/parser/font_size_parser.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/font_size_keywords.dart';
@@ -98,6 +100,16 @@ _FontSize _fontSizeOf(dom.Element? element) {
   }
   return size;
 }
+
+/// The font size that `flutter_quill` gives to the lines of [element], in pixels.
+///
+/// Smaller text does not reduce the height of a line, not even in `<h5>` and `<h6>`.
+double lineFontSizeOf(dom.Element? element) => element == null
+    ? _defaultFontSize.pixels
+    : max(
+        _defaultFontSize.pixels * (_headingSizes[element.localName] ?? 1),
+        lineFontSizeOf(element.parent),
+      );
 
 double? _pixelsOf(String value, double parentPixels) {
   final double? ratio = _ratioOf(value);
