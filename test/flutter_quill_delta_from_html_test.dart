@@ -95,6 +95,27 @@ void main() {
       expect(delta, expectedDelta);
     });
 
+    test('Style wins over the align attribute', () {
+      const cases = {
+        'align="center" style="text-align:left"': 'style="text-align:left"',
+        'align="center" style="text-align:start"': 'style="text-align:start"',
+        'align="center" style="padding-left:3em"':
+            'style="text-align:center;padding-left:3em"',
+        'align="center" dir="rtl" style="text-align:right"':
+            'dir="rtl" style="text-align:right"',
+      };
+
+      for (final tag in ['p', 'h1']) {
+        cases.forEach((attributes, expected) {
+          expect(
+            HtmlToDelta().convert('<$tag $attributes>A</$tag>'),
+            HtmlToDelta().convert('<$tag $expected>A</$tag>'),
+            reason: '<$tag $attributes>',
+          );
+        });
+      }
+    });
+
     test('Paragraph with different font-size unit type', () {
       const htmlSmall =
           '<p style="font-size: 0.75em">This is a paragraph example</p>';
