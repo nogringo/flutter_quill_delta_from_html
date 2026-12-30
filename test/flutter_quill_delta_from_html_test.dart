@@ -3368,7 +3368,7 @@ void main() {
     });
   });
 
-  group('Width and height attributes', () {
+  group('Size and style of images and videos', () {
     const embeds = {
       '<img src="s" SIZE>': {'image': 's'},
       '<video src="s" SIZE></video>': {'video': 's'},
@@ -3396,7 +3396,7 @@ void main() {
       });
     }
 
-    test('Are kept on images and videos', () {
+    test('The width and height attributes are kept', () {
       expectAttributes(
         'width="300" height="200"',
         {'width': '300', 'height': '200'},
@@ -3405,12 +3405,12 @@ void main() {
       expectAttributes('HEIGHT="200"', {'height': '200'});
     });
 
-    test('Are not added when they are missing or empty', () {
+    test('Missing or empty attributes are not added', () {
       expectAttributes('', null);
       expectAttributes('width="" height', null);
     });
 
-    test('Do not replace the size in the style of an image', () {
+    test('The size in the style wins over the attributes', () {
       final cases = <String, Map<String, dynamic>>{
         'width: 50px; height: 20px': {'style': 'width:50px;height:20px'},
         'width: 50px': {'style': 'width:50px', 'height': '200'},
@@ -3425,15 +3425,31 @@ void main() {
         },
       };
       cases.forEach((style, attributes) {
-        final html = '<img src="s" width="300" height="200" style="$style">';
-        for (final wrapped in [html, '<p>$html</p>']) {
-          expect(
-            HtmlToDelta().convert(wrapped).first.attributes,
-            attributes,
-            reason: wrapped,
-          );
-        }
+        expectAttributes(
+          'width="300" height="200" style="$style"',
+          attributes,
+        );
       });
+    });
+
+    test('The style is kept', () {
+      expectAttributes(
+        'style="width: 300px; height: 200px; margin: 5px"',
+        {'style': 'width:300px;height:200px;margin:5px'},
+      );
+      expectAttributes(
+        'style="width: 50%; color: red"',
+        {'style': 'width:50%'},
+      );
+    });
+
+    test('A style without a supported property is not added', () {
+      expectAttributes('style=""', null);
+      expectAttributes('style="max-width: 100%"', null);
+      expectAttributes(
+        'width="300" style="max-width: 100%"',
+        {'width': '300'},
+      );
     });
   });
 

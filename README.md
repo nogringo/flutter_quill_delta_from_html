@@ -43,8 +43,8 @@ This is a **Dart** package that converts **HTML** input into Quill **Delta** for
         <table>: HTML tag for Tables (basic support) 
         
     <!--Videos -->
-        <video>: Videos with support for the src, width, and height
-        <iframe class="ql-video">: Videos of Quill, with support for the src, width, and height
+        <video>: Videos with support for the src, width, height, and styles
+        <iframe class="ql-video">: Videos of Quill, with support for the src, width, height, and styles
 
     <!--Blockquotes-->
         <blockquote>: Block quotations
