@@ -1,6 +1,15 @@
+final RegExp _decorationLine = RegExp('none|underline|overline|line-through');
+
 /// Removes the formats that [style] turns off from [attributes], like `bold`
 /// for `font-weight: normal`.
-void removeDisabledFormats(Map<String, dynamic> attributes, String style) {
+///
+/// The underline and the strikethrough of [inherited] stay, because browsers
+/// also draw the ones of a tag on the tags inside.
+void removeDisabledFormats(
+  Map<String, dynamic> attributes,
+  String style, {
+  Map<String, dynamic> inherited = const {},
+}) {
   for (final declaration in style.split(';')) {
     final List<String> parts = declaration.split(':');
     if (parts.length != 2) continue;
@@ -17,6 +26,11 @@ void removeDisabledFormats(Map<String, dynamic> attributes, String style) {
         }
       case 'font-style':
         if (value == 'normal') attributes.remove('italic');
+      case 'text-decoration':
+        if (!_decorationLine.hasMatch(value)) continue;
+        for (final name in const ['underline', 'strike']) {
+          if (!inherited.containsKey(name)) attributes.remove(name);
+        }
     }
   }
 }
