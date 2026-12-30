@@ -47,6 +47,8 @@ final RegExp _cssVariable = RegExp(r'\bvar\(', caseSensitive: false);
 /// - [style]: The CSS style attribute string to parse.
 /// - [elementFontSize]: The font size of the element in pixels, used to convert the line height.
 ///   Defaults to the one in [style], or 16.
+/// - [emFontSize]: The font size in pixels that a line height in `em` or `%` is relative to, if it is
+///   not the one of the element.
 ///
 /// Returns:
 /// A map of Delta attributes derived from the CSS styles.
@@ -61,6 +63,7 @@ Map<String, dynamic> parseStyleAttribute(
   String style, {
   CSSVarible? onDetectLineheightCssVariable,
   double? elementFontSize,
+  double? emFontSize,
 }) {
   Map<String, dynamic> attributes = {};
   final Map<String, int> indentations = {};
@@ -226,6 +229,7 @@ Map<String, dynamic> parseStyleAttribute(
         lineHeight = parseLineHeight(
           value,
           fontSize: elementFontSize ?? fontSize ?? 16.0,
+          emFontSize: emFontSize,
         );
       } on FormatException {
         // Like in browsers, the value declared before stays

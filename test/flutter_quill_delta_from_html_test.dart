@@ -503,6 +503,49 @@ void main() {
       });
     });
 
+    test('Line height in `%` or `em` is inherited in pixels', () {
+      const cases = {
+        '<div style="line-height:200%"><h1>A</h1></div>': 1.0,
+        '<div style="line-height:2em"><h1>A</h1></div>': 1.0,
+        '<div style="line-height:300%"><h1>A</h1></div>': 1.5,
+        '<div style="line-height:200%"><p>A</p></div>': 2.0,
+        '<div style="line-height:1.15em"><p>A</p></div>': 1.15,
+        '<div style="line-height:100%"><p style="font-size:8px">A</p></div>':
+            2.0,
+        '<div style="font-size:32px;line-height:1em"><p style="font-size:16px">'
+            'A</p></div>': 2.0,
+        '<div style="line-height:1em;font-size:200%"><p style="font-size:50%">A'
+            '</p></div>': 2.0,
+        '<div style="font-size:32px;line-height:1.5em"><p>A</p></div>': 1.5,
+        '<div style="font-size:32px"><div style="line-height:1em">'
+            '<p style="font-size:16px">A</p></div></div>': 2.0,
+        '<div style="line-height:200%"><div style="font-size:32px"><p>A</p></div>'
+            '</div>': 1.0,
+        '<div style="line-height:200%"><p style="font-size:32px;'
+            'line-height:inherit">A</p></div>': 1.0,
+        '<div style="line-height:200%"><p style="font-size:32px;line-height:2em">'
+            'A</p></div>': 2.0,
+        '<div style="line-height:200%"><h1 style="line-height:invalid">A</h1>'
+            '</div>': 1.0,
+        '<div style="font:32px/100% Arial"><p style="font-size:16px">A</p></div>':
+            2.0,
+        '<ul style="line-height:2em"><li style="font-size:32px">A</li></ul>':
+            1.0,
+        '<table style="line-height:200%"><tr><td style="font-size:32px">A</td>'
+            '</tr></table>': 1.0,
+        '<div style="line-height:2em"><blockquote style="font-size:32px">A'
+            '</blockquote></div>': 1.0,
+        '<p style="font-size:0px;line-height:100%">A</p>': 1.0,
+      };
+      cases.forEach((html, lineHeight) {
+        final lineEnd = HtmlToDelta()
+            .convert(html)
+            .toList()
+            .firstWhere((op) => op.data.toString().endsWith('\n'));
+        expect(lineEnd.attributes?['line-height'], lineHeight, reason: html);
+      });
+    });
+
     test('Line heights that cannot be read are ignored', () {
       const lineHeights = [
         '',

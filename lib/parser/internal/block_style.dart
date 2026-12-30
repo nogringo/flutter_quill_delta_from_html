@@ -65,7 +65,7 @@ class BlockStyle {
   }
 
   /// The [fontSize] is the one of the element that gets the attributes, even for
-  /// its parents: a line height in pixels is inherited in pixels.
+  /// its parents: a line height is inherited in pixels, unless it has no unit.
   static Map<String, dynamic> _attributesOf(
     dom.Element element,
     CSSVarible? onDetectLineheightCssVariable,
@@ -118,6 +118,7 @@ class BlockStyle {
       ].join(';'),
       onDetectLineheightCssVariable: onDetectLineheightCssVariable,
       elementFontSize: fontSize,
+      emFontSize: fontSizeOf(element),
     );
     final bool isInline = !blockTags.contains(element.localName);
     if (isInline) own.remove('indent');

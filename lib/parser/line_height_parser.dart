@@ -18,6 +18,8 @@ final RegExp _absoluteSize = RegExp(r'^\d*\.?\d+(px|pt|pc|cm|mm|in)$');
 /// - [lineHeight]: The CSS `line-height` value to parse.
 /// - [fontSize]: The font size in pixels, used to convert absolute units and `rem`. Defaults to 16.
 /// - [rootFontSize]: The root font size in pixels, used for `rem` conversions. Defaults to 16.
+/// - [emFontSize]: The font size in pixels of the element that declares the line height, used for `em` and
+///   percentages. Defaults to [fontSize], and differs from it if the line height is inherited.
 ///
 /// Returns:
 /// The parsed `line-height` value as a multiplier of the font size.
@@ -43,20 +45,24 @@ double parseLineHeight(
   String lineHeight, {
   double fontSize = 16,
   double rootFontSize = 16,
+  double? emFontSize,
 }) {
+  // Not divided if they are the same, as both can be 0
+  final double emRatio =
+      emFontSize == null || emFontSize == fontSize ? 1 : emFontSize / fontSize;
   final double multiplier;
   if (_absoluteSize.hasMatch(lineHeight)) {
     final double pixels = parseSizeToPx(lineHeight);
     // No text has lines of 2px: like in the README, `1.5px` means `1.5`
     multiplier = pixels <= 2 ? pixels : pixels / fontSize;
   } else if (lineHeight.endsWith('%')) {
-    multiplier = double.parse(lineHeight.replaceAll('%', '')) / 100;
+    multiplier = double.parse(lineHeight.replaceAll('%', '')) / 100 * emRatio;
   } else if (lineHeight.endsWith('rem')) {
     multiplier = double.parse(lineHeight.replaceAll('rem', '')) *
         rootFontSize /
         fontSize;
   } else if (lineHeight.endsWith('em')) {
-    multiplier = double.parse(lineHeight.replaceAll('em', ''));
+    multiplier = double.parse(lineHeight.replaceAll('em', '')) * emRatio;
   } else if (lineHeight == 'normal') {
     multiplier = normalLineHeightMultiplier;
   } else if (lineHeight.startsWith(_cssVariables)) {
