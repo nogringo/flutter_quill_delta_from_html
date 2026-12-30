@@ -111,6 +111,43 @@ void main() {
       expect(deltaCustom, expectedDeltaCustom);
     });
 
+    test('Last value of a repeated padding wins', () {
+      const cases = {
+        'padding-left:3em;padding-left:0': '',
+        'padding-left:3em;padding-left:0px': '',
+        'padding-left:3em;padding-left:0cm': '',
+        'padding-left:3em;padding-left:1px': '',
+        'padding-right:3em;padding-right:0': '',
+        'padding-left:0;padding-left:3em': 'padding-left:3em',
+        'padding-left:3em;padding-left:6em': 'padding-left:6em',
+        'padding-left:6em;padding-left:3em': 'padding-left:3em',
+        // Browsers ignore invalid values
+        'padding-left:3em;padding-left:invalid': 'padding-left:3em',
+        'padding-left:3em;padding-left:-3em': 'padding-left:3em',
+        'padding-left:3em;padding-left:5': 'padding-left:3em',
+        // The other side keeps its own value
+        'padding-left:3em;padding-right:0': 'padding-left:3em',
+        'padding-right:3em;padding-left:0': 'padding-right:3em',
+        'padding-left:3em;padding-right:6em;padding-right:0':
+            'padding-left:3em',
+        'padding-left:3em;padding-right:6em;padding-left:0':
+            'padding-right:6em',
+      };
+
+      cases.forEach((style, expected) {
+        expect(
+          parseStyleAttribute('p', style),
+          parseStyleAttribute('p', expected),
+          reason: style,
+        );
+      });
+      expect(
+        HtmlToDelta()
+            .convert('<p style="padding-left:3em;padding-left:0">A</p>'),
+        HtmlToDelta().convert('<p>A</p>'),
+      );
+    });
+
     test('Paragraph to RTL', () {
       const html = '<p dir="rtl">This is a RTL paragraph example</p>';
       final converter = HtmlToDelta();
