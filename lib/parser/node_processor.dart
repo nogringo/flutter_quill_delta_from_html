@@ -1,6 +1,7 @@
 import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter_quill_delta_from_html/flutter_quill_delta_from_html.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/disabled_formats.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/element_style.dart';
 import 'package:html/dom.dart' as dom;
 
 /// Processes a DOM [node], converting it into Quill Delta operations.
@@ -62,7 +63,7 @@ void processNode(
         if (node.isSpan) {
           removeTheseAttributesFromSpan?.forEach(newAttributes.remove);
         }
-        final String style = node.getSafeAttribute('style');
+        final String style = styleOf(node);
         removeDisabledFormats(newAttributes, style, inherited: attributes);
         final styleAttributes = parseStyleAttribute(
           node.localName!,

@@ -2,6 +2,7 @@ import 'package:dart_quill_delta/dart_quill_delta.dart';
 import 'package:flutter_quill_delta_from_html/parser/extensions/node_ext.dart';
 import 'package:flutter_quill_delta_from_html/parser/html_to_operation.dart';
 import 'package:flutter_quill_delta_from_html/parser/html_utils.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/element_style.dart';
 import 'package:flutter_quill_delta_from_html/parser/typedef/typedefs.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:flutter_quill_delta_from_html/parser/node_processor.dart';
@@ -28,7 +29,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
     if (attributes.containsKey('style') ||
         attributes.containsKey('align') ||
         attributes.containsKey('dir')) {
-      final String style = attributes['style'] ?? '';
+      final String style = styleOf(element);
       final String? styles2 = attributes['align'];
       final String? styles3 = attributes['dir'];
       final styleAttributes = parseStyleAttribute(
@@ -87,10 +88,9 @@ class DefaultHtmlToOperations extends HtmlOperations {
     Map<String, dynamic> inlineAttributes = {};
     // Process the style attribute
     if (attributes.containsKey('style')) {
-      final String? style = attributes['style'];
       final styleAttributes = parseStyleAttribute(
         element.localName!,
-        style ?? '',
+        styleOf(element),
         onDetectLineheightCssVariable: onDetectLineheightCssVariable,
       );
       if (styleAttributes.containsKey('align')) {
@@ -120,7 +120,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
     final Delta delta = Delta();
     final Map<String, dynamic> attributes = parseStyleAttribute(
       element.localName!,
-      element.getSafeAttribute('style'),
+      styleOf(element),
       onDetectLineheightCssVariable: onDetectLineheightCssVariable,
     );
     attributes.remove('align');
@@ -154,7 +154,7 @@ class DefaultHtmlToOperations extends HtmlOperations {
     if (element.attributes.containsKey('style') ||
         element.attributes.containsKey('align') ||
         element.attributes.containsKey('dir')) {
-      final String style = element.getSafeAttribute('style');
+      final String style = styleOf(element);
       final String styles2 = element.getSafeAttribute('align');
       final String styles3 = element.getSafeAttribute('dir');
       final styleAttributes = parseStyleAttribute(

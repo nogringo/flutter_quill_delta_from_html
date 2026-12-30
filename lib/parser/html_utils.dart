@@ -4,6 +4,7 @@ import 'package:flutter_quill_delta_from_html/parser/typedef/typedefs.dart';
 import 'colors.dart';
 import 'font_size_parser.dart';
 import 'internal/disabled_formats.dart';
+import 'internal/font_size_keywords.dart';
 import 'line_height_parser.dart';
 
 /// Checks if the given [tag] corresponds to an inline HTML element.
@@ -19,19 +20,6 @@ bool isInline(String tag) {
   return ["i", "em", "u", "ins", "s", "del", "b", "strong", "sub", "sup"]
       .contains(tag);
 }
-
-/// The sizes in pixels that browsers give to the keywords of `font-size`, except
-/// `medium`, the default one.
-const Map<String, double> _fontSizeKeywords = {
-  'xx-small': 9,
-  'x-small': 10,
-  'small': 13,
-  'large': 18,
-  'x-large': 24,
-  'xx-large': 32,
-  'xxx-large': 48,
-  '-webkit-xxx-large': 48,
-};
 
 /// Parses a CSS style attribute string into Delta attributes.
 ///
@@ -113,7 +101,7 @@ Map<String, dynamic> parseStyleAttribute(
             sizeToPass = 'huge';
           } else {
             try {
-              final size = _fontSizeKeywords[value] ?? parseSizeToPx(value);
+              final size = fontSizeKeywords[value] ?? parseSizeToPx(value);
               if (size <= 10) {
                 fontSize = 10;
                 sizeToPass = 'small';
