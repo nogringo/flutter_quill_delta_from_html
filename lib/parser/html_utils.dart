@@ -47,6 +47,7 @@ Map<String, dynamic> parseStyleAttribute(
 
   final styles = style.split(';');
   double? fontSize;
+  String? lineHeightValue;
 
   for (var style in styles) {
     final parts = style.split(':');
@@ -124,26 +125,7 @@ Map<String, dynamic> parseStyleAttribute(
           }
           break;
         case 'line-height':
-          if (value == 'inherit') {
-            attributes.remove('line-height');
-            break;
-          }
-          double? lineHeight;
-          if (onDetectLineheightCssVariable != null) {
-            lineHeight = onDetectLineheightCssVariable(tag, key, value);
-          }
-
-          if (lineHeight == null) {
-            try {
-              lineHeight = parseLineHeight(value, fontSize: fontSize ?? 16.0);
-            } catch (e) {
-              //ignore error (i.e. an invalid number)
-            }
-          }
-
-          if (lineHeight != null) {
-            attributes['line-height'] = lineHeight;
-          }
+          lineHeightValue = value == 'inherit' ? null : value;
           break;
         case 'font-style':
           if (value.contains('italic') || value.contains('oblique')) {
@@ -183,6 +165,24 @@ Map<String, dynamic> parseStyleAttribute(
           break;
       }
     }
+  }
+
+  // The font size can be declared after the line height
+  if (lineHeightValue != null) {
+    double? lineHeight = onDetectLineheightCssVariable?.call(
+      tag,
+      'line-height',
+      lineHeightValue,
+    );
+    if (lineHeight == null) {
+      try {
+        lineHeight =
+            parseLineHeight(lineHeightValue, fontSize: fontSize ?? 16.0);
+      } catch (e) {
+        //ignore error (i.e. an invalid number)
+      }
+    }
+    if (lineHeight != null) attributes['line-height'] = lineHeight;
   }
 
   return attributes;

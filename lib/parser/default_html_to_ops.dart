@@ -50,13 +50,16 @@ class DefaultHtmlToOperations extends HtmlOperations {
       styleAttributes.addAll({...alignAttribute, ...dirAttribute});
       if (styleAttributes.containsKey('align') ||
           styleAttributes.containsKey('direction') ||
-          styleAttributes.containsKey('indent')) {
+          styleAttributes.containsKey('indent') ||
+          styleAttributes.containsKey('line-height')) {
         blockAttributes['align'] = styleAttributes['align'];
         blockAttributes['direction'] = styleAttributes['direction'];
         blockAttributes['indent'] = styleAttributes['indent'];
+        blockAttributes['line-height'] = styleAttributes['line-height'];
         styleAttributes.remove('align');
         styleAttributes.remove('direction');
         styleAttributes.remove('indent');
+        styleAttributes.remove('line-height');
       }
       inlineAttributes.addAll(styleAttributes);
     }
@@ -175,13 +178,16 @@ class DefaultHtmlToOperations extends HtmlOperations {
       styleAttributes.addAll({...alignAttribute, ...dirAttribute});
       if (styleAttributes.containsKey('align') ||
           styleAttributes.containsKey('direction') ||
-          styleAttributes.containsKey('indent')) {
+          styleAttributes.containsKey('indent') ||
+          styleAttributes.containsKey('line-height')) {
         blockAttributes['align'] = styleAttributes['align'];
         blockAttributes['direction'] = styleAttributes['direction'];
         blockAttributes['indent'] = styleAttributes['indent'];
+        blockAttributes['line-height'] = styleAttributes['line-height'];
         styleAttributes.remove('align');
         styleAttributes.remove('direction');
         styleAttributes.remove('indent');
+        styleAttributes.remove('line-height');
       }
       attributes.addAll(styleAttributes);
     }
