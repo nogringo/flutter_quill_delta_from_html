@@ -75,11 +75,15 @@ Map<String, dynamic> parseStyleAttribute(
         case 'text-align':
           if (value case 'left' || 'center' || 'right' || 'justify') {
             attributes['align'] = value;
+          } else if (value case 'start' || 'end') {
+            attributes.remove('align');
           }
           break;
         case 'direction':
           if (value == 'rtl') {
             attributes['direction'] = value;
+          } else if (value == 'ltr') {
+            attributes.remove('direction');
           }
           break;
         case 'color':
