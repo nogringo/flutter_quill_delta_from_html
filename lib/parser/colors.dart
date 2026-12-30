@@ -2,31 +2,44 @@ import 'internal/raw_css_colors.dart';
 
 /// Validates and retrieves the color string in hexadecimal format.
 ///
-/// If [colorString] starts with '#', it's assumed to be already in hexadecimal format.
+/// If [colorString] starts with '#', it's converted to `#RRGGBB`, or to `#AARRGGBB` if it has an opacity.
 /// Otherwise, attempts to convert [colorString] to hexadecimal format using supported color formats.
-/// Throws [ArgumentError] if the color format is not supported.
 ///
 /// Parameters:
 /// - [colorString]: The input color string to validate and convert.
 ///
 /// Returns:
-/// The validated color string in hexadecimal format.
+/// The validated color string in hexadecimal format, or `null` if it is not a supported color.
 ///
 /// Example:
 /// ```dart
 /// print(validateAndGetColor('#ff0000')); // Output: #ff0000
+/// print(validateAndGetColor('#f00')); // Output: #ff0000
+/// print(validateAndGetColor('#ff000080')); // Output: #80ff0000
 /// print(validateAndGetColor('rgb(255, 0, 0)')); // Output: #ff0000
 /// print(validateAndGetColor('hsl(0, 100%, 50%)')); // Output: #ff0000
 /// print(validateAndGetColor('red')); // Output: #ff0000
 /// ```
 String? validateAndGetColor(String colorString) {
-  //verify if the color already is a hex
-  if (colorString.startsWith('#')) return colorString;
+  if (colorString.startsWith('#')) return _parseHex(colorString);
   try {
     return colorToHex(colorString);
   } catch (_) {
     return null;
   }
+}
+
+final RegExp _hexColor =
+    RegExp(r'^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$', caseSensitive: false);
+
+String? _parseHex(String color) {
+  if (!_hexColor.hasMatch(color)) return null;
+  String digits = color.substring(1);
+  if (digits.length < 6) {
+    digits = digits.split('').map((digit) => digit * 2).join();
+  }
+  // CSS has the opacity last, Quill has it first
+  return '#${digits.substring(6)}${digits.substring(0, 6)}';
 }
 
 /// Decides the color format type and converts it to hexadecimal format.

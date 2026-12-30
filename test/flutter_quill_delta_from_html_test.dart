@@ -7,6 +7,31 @@ import 'package:html/parser.dart' as dparser;
 
 void main() {
   group('HtmlToDelta tests', () {
+    test('Hexadecimal colors', () {
+      const cases = {
+        'color:#ff0000': {'color': '#ff0000'},
+        'color:#f0a': {'color': '#ff00aa'},
+        // CSS has the opacity last, Quill has it first
+        'color:#f0a8': {'color': '#88ff00aa'},
+        'color:#ff00aa80': {'color': '#80ff00aa'},
+        'background-color:#f0a': {'background': '#ff00aa'},
+        'color:#zzz': null,
+        'color:#ff000': null,
+        'color:#': null,
+        'color:#f0a;color:#zzz': {'color': '#ff00aa'},
+      };
+
+      cases.forEach((style, attributes) {
+        expect(
+          HtmlToDelta().convert('<p><span style="$style">A</span></p>'),
+          Delta()
+            ..insert('A', attributes)
+            ..insert('\n'),
+          reason: style,
+        );
+      });
+    });
+
     test('Paragraph with css variable', () {
       const html =
           '<p>This is a paragraph with a <span style="line-height: var(--custom-var)">CSS custom var</span> example</p>';
@@ -2026,9 +2051,9 @@ void main() {
     final delta = converter.convert(html);
 
     final expectedDelta = Delta()
-      ..insert('This is just pink ', {"color": "#F06292FF"})
+      ..insert('This is just pink ', {"color": "#FFF06292"})
       ..insert('\n\n')
-      ..insert("This is just blue", {"color": "#4DD0E1FF"})
+      ..insert("This is just blue", {"color": "#FF4DD0E1"})
       ..insert('\n');
 
     expect(delta, expectedDelta);
