@@ -31,3 +31,7 @@ bool isQuillCodeBlock(dom.Element element) =>
     element.localName == 'div' &&
     (element.classes.contains('ql-code-block-container') ||
         element.classes.contains('ql-code-block'));
+
+/// Whether [element] is a video of Quill, which is a block, unlike a `<video>`.
+bool isQuillVideo(dom.Element element) =>
+    element.localName == 'iframe' && element.classes.contains('ql-video');

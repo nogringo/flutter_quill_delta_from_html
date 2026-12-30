@@ -1,6 +1,7 @@
 import 'package:flutter_quill_delta_from_html/parser/custom_html_part.dart';
 import 'package:flutter_quill_delta_from_html/parser/extensions/node_ext.dart';
 import 'package:flutter_quill_delta_from_html/parser/internal/block_tags.dart';
+import 'package:flutter_quill_delta_from_html/parser/internal/quill_classes.dart';
 import 'package:html/dom.dart' as dom;
 
 final RegExp _whitespace = RegExp(r'[ \t\n\r\f]+');
@@ -83,7 +84,9 @@ class SourceLineBreaksCollapser {
     if (element.isBreakLine) {
       _pending = null;
       _position = _Position.afterBreakLine;
-    } else if (blockTags.contains(element.localName) || element.isCodeBlock) {
+    } else if (blockTags.contains(element.localName) ||
+        element.isCodeBlock ||
+        isQuillVideo(element)) {
       _endBlock();
       if (element.localName != 'pre') _visitChildren(element);
       _endBlock();

@@ -37,7 +37,8 @@ extension NodeExt on Element {
       isDivBlock ||
       isBlockquote ||
       isCodeBlock ||
-      isTable;
+      isTable ||
+      isQuillVideo(this);
   bool get isInline =>
       isSpan ||
       isLink ||
@@ -61,8 +62,8 @@ extension NodeExt on Element {
       localName == 'ol' ||
       querySelector('input[type="checkbox"]') != null;
 
-  ///Ensure to detect video html tags
-  bool get isVideo => localName == 'video';
+  ///Ensure to detect video html tags, and the videos of Quill
+  bool get isVideo => localName == 'video' || isQuillVideo(this);
 
   ///Ensure to detect a html tags
   bool get isLink => localName == 'a';
