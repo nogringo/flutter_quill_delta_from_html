@@ -403,6 +403,71 @@ void main() {
       );
     });
 
+    test('Keywords of font-size', () {
+      const cases = <String, Map<String, dynamic>?>{
+        'font-size:xx-small': {'size': 'small'},
+        'font-size:x-small': {'size': 'small'},
+        'font-size:small': {'size': '13'},
+        'font-size:medium': null,
+        'font-size:large': {'size': '18'},
+        'font-size:x-large': {'size': '24'},
+        'font-size:xx-large': {'size': '32'},
+        'font-size:xxx-large': {'size': '48'},
+        'font-size:-webkit-xxx-large': {'size': '48'},
+        'font-size:30px;font-size:large': {'size': '18'},
+        'font-size:30px;font-size:medium': null,
+        'font-size:medium;font-size:30px': {'size': '30'},
+        'font-size:large;font-size:inherit': null,
+        'font-size:large;font-size:invalid': {'size': '18'},
+      };
+      cases.forEach((style, attributes) {
+        for (final html in [
+          '<p><span style="$style">A</span></p>',
+          '<span style="$style">A</span>',
+          '<p style="$style">A</p>',
+        ]) {
+          final operation = HtmlToDelta().convert(html).first;
+          expect(operation.data.toString().trim(), 'A', reason: html);
+          expect(operation.attributes, attributes, reason: html);
+        }
+      });
+
+      const nested = <String, Map<String, dynamic>?>{
+        'font-size:large': {'size': '18'},
+        'font-size:medium': null,
+        'font-size:medium;font-size:inherit': {'size': '30'},
+      };
+      nested.forEach((style, attributes) {
+        for (final html in [
+          '<p style="font-size:30px"><span style="$style">A</span></p>',
+          '<span style="font-size:30px"><b style="font-weight:normal;$style">A'
+              '</b></span>',
+        ]) {
+          final operation = HtmlToDelta().convert(html).first;
+          expect(operation.attributes, attributes, reason: html);
+        }
+      });
+    });
+
+    test('font-style: oblique is italic', () {
+      const italic = {'italic': true};
+      const cases = <String, Map<String, dynamic>?>{
+        '<p><span style="font-style:oblique">A</span></p>': italic,
+        '<p><span style="font-style:oblique 10deg">A</span></p>': italic,
+        '<span style="font-style:oblique">A</span>': italic,
+        '<p style="font-style:oblique">A</p>': italic,
+        '<p><span style="font-style:normal;font-style:oblique">A</span></p>':
+            italic,
+        '<p><span style="font-style:oblique;font-style:normal">A</span></p>':
+            null,
+      };
+      cases.forEach((html, attributes) {
+        final operation = HtmlToDelta().convert(html).first;
+        expect(operation.data.toString().trim(), 'A', reason: html);
+        expect(operation.attributes, attributes, reason: html);
+      });
+    });
+
     test('Style is ignored inside a code block', () {
       const html = '<pre><span style="color:#ff0000">A</span></pre>';
 
