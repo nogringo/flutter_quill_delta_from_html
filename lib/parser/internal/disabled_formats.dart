@@ -43,10 +43,17 @@ void removeDisabledFormats(
         }
       case 'font-style':
         if (value == 'normal') attributes.remove('italic');
-      case 'text-decoration' || 'text-decoration-line':
+      case 'text-decoration-line':
         if (!_decorationLine.hasMatch(value)) continue;
         for (final name in const ['underline', 'strike']) {
           if (!inherited.containsKey(name)) attributes.remove(name);
+        }
+      case 'vertical-align':
+        if (!const {'baseline', 'inherit', 'initial'}.contains(value)) continue;
+        attributes.remove('script');
+        // The text inside a `<sup>` stays raised
+        if (inherited.containsKey('script')) {
+          attributes['script'] = inherited['script'];
         }
     }
   }

@@ -178,7 +178,7 @@ Map<String, dynamic> parseStyleAttribute(
             attributes['italic'] = true;
           }
           break;
-        case 'text-decoration' || 'text-decoration-line':
+        case 'text-decoration-line':
           if (value.contains('underline')) {
             attributes['underline'] = true;
           }

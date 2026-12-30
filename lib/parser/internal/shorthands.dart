@@ -18,8 +18,21 @@ final RegExp _fontStyle = RegExp('italic|oblique', caseSensitive: false);
 final RegExp _fontWeight =
     RegExp(r'\b(?:bold|bolder|lighter|\d+)\b', caseSensitive: false);
 
-/// The declarations that [declaration] stands for if it is a `background` or
-/// `font` shorthand, or else [declaration] itself.
+// `all` leaves the direction out
+final List<String> _propertiesOfAll = [
+  ...inheritedProperties.keys.where((property) => property != 'direction'),
+  'background-color',
+  'height',
+  'margin',
+  'padding-left',
+  'padding-right',
+  'text-decoration-line',
+  'vertical-align',
+  'width',
+];
+
+/// The declarations that [declaration] stands for if it is a shorthand (`all`,
+/// `background`, `font` or `text-decoration`), or else [declaration] itself.
 ///
 /// The properties that a `font` leaves out get their default value.
 List<String> longhandsOf(String declaration) {
@@ -27,8 +40,12 @@ List<String> longhandsOf(String declaration) {
   if (colon == -1) return [declaration];
   final String value = declaration.substring(colon + 1).trim();
   return switch (declaration.substring(0, colon).trim().toLowerCase()) {
+    'all' when cssWideKeywords.contains(value.toLowerCase()) => [
+        for (final property in _propertiesOfAll) '$property:$value',
+      ],
     'background' => _backgroundLonghands(value),
     'font' => _fontLonghands(value),
+    'text-decoration' => ['text-decoration-line:$value'],
     _ => [declaration],
   };
 }
