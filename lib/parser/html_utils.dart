@@ -4,6 +4,7 @@ import 'package:flutter_quill_delta_from_html/parser/typedef/typedefs.dart';
 
 import 'colors.dart';
 import 'font_size_parser.dart';
+import 'internal/block_tags.dart';
 import 'internal/disabled_formats.dart';
 import 'internal/font_size_keywords.dart';
 import 'line_height_parser.dart';
@@ -181,6 +182,13 @@ Map<String, dynamic> parseStyleAttribute(
               (double.tryParse(value) ?? 0) >= 600) {
             attributes['bold'] = true;
           }
+          break;
+        case 'vertical-align':
+          // On a block or a table cell, it does not raise or lower the text
+          if (value case 'sub' || 'super' when !blockTags.contains(tag)) {
+            attributes['script'] = value;
+          }
+          break;
         default:
           break;
       }
