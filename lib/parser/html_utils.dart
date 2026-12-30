@@ -3,6 +3,7 @@ import 'package:flutter_quill_delta_from_html/parser/typedef/typedefs.dart';
 
 import 'colors.dart';
 import 'font_size_parser.dart';
+import 'internal/disabled_formats.dart';
 import 'line_height_parser.dart';
 
 /// Checks if the given [tag] corresponds to an inline HTML element.
@@ -64,6 +65,8 @@ Map<String, dynamic> parseStyleAttribute(
       final key = parts[0].trim();
       final value = parts[1].trim();
 
+      // The last value of a repeated property wins
+      removeDisabledFormats(attributes, style);
       switch (key) {
         case 'text-align':
           if (value case 'left' || 'center' || 'right' || 'justify') {
