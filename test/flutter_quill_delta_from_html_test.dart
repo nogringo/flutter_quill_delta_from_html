@@ -350,6 +350,33 @@ void main() {
 
       expect(delta, expectedDelta);
     });
+
+    test('text-decoration-line', () {
+      const underline = {'underline': true};
+      const strike = {'strike': true};
+      const cases = <String, Map<String, dynamic>?>{
+        'underline': underline,
+        'line-through': strike,
+        'underline line-through': {...underline, ...strike},
+        'overline': null,
+        'none': null,
+      };
+
+      cases.forEach((value, attributes) {
+        for (final html in [
+          '<p><span style="text-decoration-line: $value;">A</span></p>',
+          '<p style="text-decoration-line: $value;">A</p>',
+        ]) {
+          expect(
+            HtmlToDelta().convert(html),
+            Delta()
+              ..insert('A', attributes)
+              ..insert('\n'),
+            reason: html,
+          );
+        }
+      });
+    });
   });
 
   test(
